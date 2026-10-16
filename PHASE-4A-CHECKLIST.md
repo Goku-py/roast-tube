@@ -7,6 +7,12 @@ Google Cloud project with the YouTube Data API v3 enabled.
 either. Every claim below that says "verified" was verified against this repository's own contracts,
 fixtures and tests — never against a provider response. Where that distinction matters, it says so.
 
+**Added since the first draft of this checklist:** a hand-rolled Google OAuth 2.0 flow
+(`src/lib/auth/`) with YouTube read-only scopes, and a session stored in an AES-256-GCM sealed
+httpOnly cookie. **It has never been run against live Google**: no `GOOGLE_OAUTH_CLIENT_ID`,
+`GOOGLE_OAUTH_CLIENT_SECRET` or `AUTH_SECRET` exists in this environment, no live call was made, and
+no fabricated success exists in the tests — every one of them injects a fake `fetch`. See §8.
+
 Read `PLAN.md` for the specification. That file is the source of truth and was not modified; §2 (quota)
 and §11 (privacy) are the sections Phase 4A is most likely to contradict.
 
@@ -113,9 +119,12 @@ justification. Do not leave the fields half-alive.
 
 Verified in this phase:
 
-- `process.env` is read in exactly one place under `src/`: `src/lib/ai/gemini.ts`. A test enforces that,
-  and another forbids `NEXT_PUBLIC_` / `VITE_` / `PUBLIC_` prefixes in `src/`.
-- `app/` and `components/` contain no `process.env` reads at all.
+- `process.env` is read in exactly two places under `src/`: `src/lib/ai/gemini.ts` (the Gemini key) and
+  `src/lib/auth/config.ts` (the OAuth credentials, `AUTH_SECRET`, and `NODE_ENV` for the cookie's
+  `secure` flag). A test enforces that exact list, so a third reader fails the build, and another
+  forbids `NEXT_PUBLIC_` / `VITE_` / `PUBLIC_` prefixes in `src/`.
+- `app/` and `components/` contain no `process.env` reads at all: the auth route handlers ask
+  `src/lib/auth/config.ts` for a typed config and get `null` when it is absent.
 - `GEMINI_API_KEY` is absent in this environment. The no-credential path is covered: all five demo keys
   produce a report with `roast.source === 'template'` (`report-demo.test.ts:86`), and a bogus key
   behaves the same (`ai-generate.test.ts:280,318`). **The demo runs with no OAuth client and no Gemini
@@ -133,8 +142,9 @@ Changed in this phase:
   committed. The patterns are now `.env` + `.env.*` with `!.env.example` restored. (This is not a git
   repository, so nothing was ever committed — the fix is for when it becomes one.)
 - **`.env.example`** added: documents `GEMINI_API_KEY` (optional, template fallback) and `GEMINI_MODEL`
-  (optional, default pinned), and lists the Phase 4A variables as commented placeholders so the gap is
-  visible. Every entry is server-only.
+  (optional, default pinned), and lists the Phase 4A variables so the gap is visible. Every entry is
+  server-only. The four auth variables are now **uncommented**, because real code reads them; the
+  comment above them states plainly that the path has never been exercised against live Google.
 
 Still missing for Phase 4A: OAuth client id/secret and redirect URI, an `AUTH_SECRET`, and
 `permissions-policy` / CSP decisions for whatever origin the OAuth flow ends up on. All YouTube scopes
@@ -181,6 +191,29 @@ a test-user list — budget for that, it is a multi-week review.
 
 ## 8. Not started, on purpose
 
-No OAuth flow, no token storage, no refresh handling. No live YouTube or Gemini call. No Postgres, no
-persistence, no share links, no billing. `PLAN.md` §13 assigns those to later phases, and the Phase 4
-brief explicitly excludes implementing speculative flows.
+No live YouTube or Gemini call. No Postgres, no persistence, no share links, no billing. `PLAN.md` §13
+assigns those to later phases, and the Phase 4 brief explicitly excludes implementing speculative flows.
+
+What does exist, added after that section was first written:
+
+- **`src/lib/auth/`** — the hand-rolled OAuth flow. `config.ts` is the only environment reader and
+  returns `null` unless `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and `AUTH_SECRET` are all
+  non-empty; `oauth.ts` is PKCE, state, the authorize URL and the two token calls (with an injected
+  `fetch`, so tests never reach the network); `session.ts` seals a `Session` into
+  `v1.<iv>.<ciphertext+tag>` with AES-256-GCM under an HKDF-SHA256 key, and reads anything tampered,
+  truncated or wrongly-keyed as signed out.
+- **`app/api/auth/`** — `google` (start; 503 with an explanation and no redirect when unconfigured),
+  `google/callback` (constant-time state check, code exchange, session cookie, or a redirect carrying
+  an explicit `auth` error indicator), and `signout` (clears the cookie).
+- **Tests** — `tests/unit/auth-oauth.test.ts` and `tests/unit/auth-config.test.ts`, 52 tests, all with
+  a fake `fetch`. The happy paths are proved against the flow's own contracts only.
+
+**No live call has been made, and no credential exists in this environment.** Nothing here has been
+seen by Google, so the registered redirect URI, the consent screen, the scope grant and the token
+response shape are all still unverified against the provider. The callback URI to register is
+`http://localhost:3000/api/auth/google/callback` in development (override with
+`GOOGLE_OAUTH_REDIRECT_URI`, which must match byte for byte in both places).
+
+Also not implemented: no token refresh is scheduled or triggered anywhere (the refresh call exists and
+is tested, but nothing calls it yet), the stored token is forgotten on sign-out rather than revoked at
+Google, and nothing yet reads the session to fetch YouTube data — that is the adapter in §6 step 4.

@@ -133,12 +133,17 @@ describe('the ai layer imports only what it is allowed to', () => {
 });
 
 describe('the Gemini key is read in exactly one place', () => {
-  it('reads process.env only in the client module, anywhere in src', () => {
+  it('reads process.env only in the client module and the auth config, anywhere in src', () => {
+    // Two readers by design, and no third: `lib/ai/gemini.ts` owns GEMINI_API_KEY, and
+    // `lib/auth/config.ts` is the only module that may see the OAuth credentials, AUTH_SECRET or
+    // NODE_ENV. Every other file under src/ — including lib/auth/session.ts and lib/auth/oauth.ts —
+    // takes configuration as an argument.
     const offenders = walk(SRC)
       .filter((path) => /process\.env/.test(stripComments(readFileSync(path, 'utf8'))))
-      .map((path) => path.slice(SRC.length + 1).replace(/\\/g, '/'));
+      .map((path) => path.slice(SRC.length + 1).replace(/\\/g, '/'))
+      .sort();
 
-    expect(offenders).toEqual(['lib/ai/gemini.ts']);
+    expect(offenders).toEqual(['lib/ai/gemini.ts', 'lib/auth/config.ts']);
   });
 
   it('names the key environment variable in that one module', () => {

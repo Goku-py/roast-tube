@@ -96,6 +96,9 @@ describe('the application layer is laid out as expected', () => {
   it('keeps every page, route and component in the expected place', () => {
     expect(APP_AND_COMPONENTS.map((file) => file.path).sort()).toEqual([
       'app/api/analyze/route.ts',
+      'app/api/auth/google/callback/route.ts',
+      'app/api/auth/google/route.ts',
+      'app/api/auth/signout/route.ts',
       'app/layout.tsx',
       'app/page.tsx',
       'app/report/[fixture]/page.tsx',
