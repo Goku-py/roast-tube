@@ -1,0 +1,135 @@
+- generic [active] [ref=f10e1]:
+  - link "Skip to content" [ref=f10e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=f10e3]:
+    - banner [ref=f10e4]:
+      - generic [ref=f10e5]:
+        - link "RoastTube" [ref=f10e6] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f10e7]:
+          - generic [ref=f10e8]: The Empty Library
+          - generic [ref=f10e9]: Synthetic data
+    - main [ref=f10e10]:
+      - generic [ref=f10e11]:
+        - article [ref=f10e12]:
+          - generic [ref=f10e13]:
+            - paragraph [ref=f10e14]: Demo · synthetic data
+            - paragraph [ref=f10e15]: written deterministically, no model
+          - paragraph [ref=f10e16]: Case file · empty-library
+          - heading "The algorithm has no opinion yet. This report is based on 0 collected items, which is not much to go on." [level=1] [ref=f10e17]
+          - generic [ref=f10e18]: counts
+          - region [ref=f10e21]:
+            - generic [ref=f10e22]:
+              - heading "01 — Brain-rot score" [level=2] [ref=f10e23]
+              - generic [ref=f10e24]: confidence low
+            - generic [ref=f10e25]:
+              - paragraph [ref=f10e26]: 0/100
+              - paragraph [ref=f10e27]: Mild
+            - generic [ref=f10e28]:
+              - img "Brain-rot score 0 out of 100, in the mild band" [ref=f10e29]
+              - generic [ref=f10e30]:
+                - paragraph [ref=f10e31]: 0–33 · Mild
+                - paragraph [ref=f10e32]: 34–66 · Notable
+                - paragraph [ref=f10e33]: 67–100 · Severe
+            - group [ref=f10e34]:
+              - generic "How that number is built (8 weighted components)" [ref=f10e35] [cursor=pointer]
+          - region [ref=f10e36]:
+            - heading "02 — Archetype" [level=2] [ref=f10e37]
+            - paragraph [ref=f10e38]: The Algorithm Has No Opinion Yet
+            - paragraph [ref=f10e39]: Come back once the liked videos, saved playlists and subscribed channels add up to something worth reading.
+            - generic [ref=f10e40]: counts
+            - paragraph [ref=f10e42]: Selected by rule id insufficient-data · match strength 100%
+            - paragraph [ref=f10e43]: No runner-up cleared the threshold, so this label is the only one the data supports.
+            - group [ref=f10e44]:
+              - generic "Generation notes (1)" [ref=f10e45] [cursor=pointer]
+          - status [ref=f10e46]:
+            - heading "Not much to go on" [level=2] [ref=f10e47]
+            - paragraph [ref=f10e48]: This library came back empty, so there is nothing to analyse and nothing to accuse you of. Connect real data to produce a report with substance.
+          - region [ref=f10e49]:
+            - heading "03 — The roast" [level=2] [ref=f10e50]
+            - list [ref=f10e51]:
+              - listitem [ref=f10e52]:
+                - paragraph [ref=f10e53]: Every specific signal in this snapshot was empty, so there is nothing particular to say about the collection yet.
+                - generic [ref=f10e54]: counts
+          - region [ref=f10e56]:
+            - generic [ref=f10e57]:
+              - heading "04 — Evidence" [level=2] [ref=f10e58]
+              - generic [ref=f10e59]: 1 records
+            - paragraph [ref=f10e60]: Each one is a count, share or summary computed from your library. The wordings here are produced by the analysis layer, not by the roast engine.
+            - list [ref=f10e61]:
+              - listitem [ref=f10e62]:
+                - generic [ref=f10e63]: "[counts]"
+                - generic [ref=f10e64]: Snapshot contains 0 liked videos, 0 subscriptions and 0 playlists (0 playlist items, 0 distinct channels).
+                - generic [ref=f10e65]: volume · value 0
+            - group [ref=f10e66]:
+              - generic "Title vocabulary (8)" [ref=f10e67] [cursor=pointer]
+          - region [ref=f10e68]:
+            - heading "05 — Sources and limitations" [level=2] [ref=f10e69]
+            - generic [ref=f10e70]:
+              - generic [ref=f10e71]:
+                - term [ref=f10e72]: Liked videos
+                - definition [ref=f10e73]: "0"
+              - generic [ref=f10e74]:
+                - term [ref=f10e75]: Subscriptions
+                - definition [ref=f10e76]: "0"
+              - generic [ref=f10e77]:
+                - term [ref=f10e78]: Playlists
+                - definition [ref=f10e79]: "0"
+              - generic [ref=f10e80]:
+                - term [ref=f10e81]: Items in playlists
+                - definition [ref=f10e82]: "0"
+              - generic [ref=f10e83]:
+                - term [ref=f10e84]: Distinct channels
+                - definition [ref=f10e85]: "0"
+              - generic [ref=f10e86]:
+                - term [ref=f10e87]: Distinct categories
+                - definition [ref=f10e88]: "0"
+              - generic [ref=f10e89]:
+                - term [ref=f10e90]: Total items
+                - definition [ref=f10e91]: "0"
+              - generic [ref=f10e92]:
+                - term [ref=f10e93]: Time zone
+                - definition [ref=f10e94]: UTC
+            - group [ref=f10e95]:
+              - generic "Where the data came from (6)" [ref=f10e96] [cursor=pointer]
+            - generic [ref=f10e97]:
+              - heading "What this report cannot say" [level=3] [ref=f10e98]
+              - list [ref=f10e99]:
+                - listitem [ref=f10e100]: YouTube does not expose viewing history or time spent to any app. This report is built from what you collected — likes, saved playlists, subscriptions — and never claims what was opened, finished or how long anything took.
+                - listitem [ref=f10e101]: The liked-videos collection can return fewer items than the account holds, so counts describe what the collection exposed rather than the whole account.
+                - listitem [ref=f10e102]: sparse-data — Only 0 items were available, below the 10 needed for a report that means much. The archetype is reported as insufficient-data and no red flags are claimed on this little evidence.
+            - generic [ref=f10e103]:
+              - paragraph [ref=f10e104]: Demo library The Empty Library (empty-library) · synthetic data · generated 2025-06-01T00:00:00.000Z
+              - paragraph [ref=f10e105]: Structurally valid account data with no items in any collection.
+        - generic [ref=f10e106]:
+          - generic [ref=f10e107]:
+            - heading "Next in the issue" [level=2] [ref=f10e108]
+            - link "Run the roast yourself" [ref=f10e109] [cursor=pointer]:
+              - /url: /#demo
+          - list [ref=f10e110]:
+            - listitem [ref=f10e111]:
+              - link "The Productivity Procrastinator Saved tutorials, subscribed learning channels, and likes that never follow through." [ref=f10e112] [cursor=pointer]:
+                - /url: /report/productivity-procrastinator
+                - text: The Productivity Procrastinator
+                - generic [ref=f10e113]: Saved tutorials, subscribed learning channels, and likes that never follow through.
+            - listitem [ref=f10e114]:
+              - link "The Ranked-Game Menace One category, one channel, and a suspicious amount of late-night queuing." [ref=f10e115] [cursor=pointer]:
+                - /url: /report/ranked-menace
+                - text: The Ranked-Game Menace
+                - generic [ref=f10e116]: One category, one channel, and a suspicious amount of late-night queuing.
+            - listitem [ref=f10e117]:
+              - link "The Thin Library Too little data to label anyone — included to show the honest version of that." [ref=f10e118] [cursor=pointer]:
+                - /url: /report/sparse
+                - text: The Thin Library
+                - generic [ref=f10e119]: Too little data to label anyone — included to show the honest version of that.
+            - listitem [ref=f10e120]:
+              - link "The Hype Cycle Hostage Subscriptions arrive in bursts and the likes all point at this month." [ref=f10e121] [cursor=pointer]:
+                - /url: /report/burst-subscriber
+                - text: The Hype Cycle Hostage
+                - generic [ref=f10e122]: Subscriptions arrive in bursts and the likes all point at this month.
+            - listitem [ref=f10e123]:
+              - link "The Empty Library A connected account with nothing in it yet. The report says so instead of inventing a personality." [ref=f10e124] [cursor=pointer]:
+                - /url: /report/empty-library
+                - text: The Empty Library
+                - generic [ref=f10e125]: A connected account with nothing in it yet. The report says so instead of inventing a personality.
+  - alert [ref=f10e126]

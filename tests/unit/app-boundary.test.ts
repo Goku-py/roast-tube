@@ -1,0 +1,216 @@
+/**
+ * Static boundary checks for the application layer.
+ *
+ * These are source greps, not runtime enforcement: they exist to catch the mistake of importing a
+ * server-only module into a component or of reaching for the environment from the browser side. The
+ * build and the client-bundle inspection are the real proof; this is the guard that runs on every
+ * commit and names the offending file.
+ *
+ * Comments are stripped before scanning, because this codebase documents what it refuses to do.
+ */
+
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = join(__dirname, '..', '..');
+
+interface SourceFile {
+  /** Path relative to the repo root, with forward slashes. */
+  readonly path: string;
+  /** Full source text, comments intact. */
+  readonly source: string;
+  /** Source with block and line comments removed. */
+  readonly code: string;
+}
+
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+}
+
+function walk(directory: string): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(directory)) {
+    const full = join(directory, entry);
+    if (statSync(full).isDirectory()) found.push(...walk(full));
+    else if (/\.tsx?$/.test(entry)) found.push(full);
+  }
+  return found;
+}
+
+function readAll(...directories: string[]): SourceFile[] {
+  return directories
+    .flatMap((directory) => walk(join(ROOT, directory)))
+    .map((full) => {
+      const source = readFileSync(full, 'utf8');
+      return { path: relative(ROOT, full).split(sep).join('/'), source, code: stripComments(source) };
+    });
+}
+
+function find(files: readonly SourceFile[], path: string): SourceFile {
+  const match = files.find((file) => file.path === path);
+  if (match === undefined) throw new Error(`expected ${path} to exist`);
+  return match;
+}
+
+interface ImportStatement {
+  readonly typeOnly: boolean;
+  readonly specifier: string;
+}
+
+function importsOf(file: SourceFile): ImportStatement[] {
+  const statements: ImportStatement[] = [];
+  const named = /import\s+(?:(\w+)\s*,\s*)?(type\s+)?([^;]*?)\s*from\s*['"]([^'"]+)['"]/g;
+  for (const match of file.code.matchAll(named)) {
+    const clause = match[3] ?? '';
+    statements.push({
+      // `import type { X }` or `import { type X }` — either form keeps the module out of the graph.
+      typeOnly: (match[2] ?? '').length > 0 || /^\s*type\s*\{/.test(clause),
+      specifier: match[4] ?? '',
+    });
+  }
+  // Side-effect imports (`import './globals.css'`), re-exports and dynamic imports all pull the
+  // module into the graph, so they are runtime by definition. Note the pattern is `import` directly
+  // followed by a quote: a `from '...'` alternative here would also match the tail of every named
+  // import above and report type-only imports as runtime ones.
+  for (const match of file.code.matchAll(/import\s+['"]([^'"]+)['"]/g)) {
+    statements.push({ typeOnly: false, specifier: match[1] ?? '' });
+  }
+  for (const match of file.code.matchAll(/export\s+[^;]*?\sfrom\s*['"]([^'"]+)['"]/g)) {
+    statements.push({ typeOnly: false, specifier: match[1] ?? '' });
+  }
+  for (const match of file.code.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    statements.push({ typeOnly: false, specifier: match[1] ?? '' });
+  }
+  return statements;
+}
+
+const APP_AND_COMPONENTS = readAll('app', 'components');
+const SRC = readAll('src');
+const PRODUCTION = [...SRC, ...APP_AND_COMPONENTS];
+
+const CLIENT_FILE = 'components/demo-action.tsx';
+const ROUTE_FILE = 'app/api/analyze/route.ts';
+
+describe('the application layer is laid out as expected', () => {
+  it('keeps every page, route and component in the expected place', () => {
+    expect(APP_AND_COMPONENTS.map((file) => file.path).sort()).toEqual([
+      'app/api/analyze/route.ts',
+      'app/layout.tsx',
+      'app/page.tsx',
+      'app/report/[fixture]/page.tsx',
+      'components/demo-action.tsx',
+      'components/report/evidence-panel.tsx',
+      'components/report/report-dashboard.tsx',
+      'components/report/score-gauge.tsx',
+      'components/report/sources-panel.tsx',
+    ]);
+  });
+});
+
+describe('nothing in the browser graph can read configuration', () => {
+  it('never reads process.env outside the AI layer', () => {
+    const offenders = APP_AND_COMPONENTS.filter((file) => file.code.includes('process.env')).map(
+      (file) => file.path,
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('uses no public environment variable naming anywhere in src, app or components', () => {
+    const offenders = PRODUCTION.filter((file) =>
+      /NEXT_PUBLIC_|VITE_|PUBLIC_[A-Z]/.test(file.code),
+    ).map((file) => file.path);
+    expect(offenders).toEqual([]);
+  });
+
+  it('never touches the api key by name in the browser layer', () => {
+    const offenders = APP_AND_COMPONENTS.filter((file) => /apiKey|API_KEY/.test(file.code)).map(
+      (file) => file.path,
+    );
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('rendering stays escaped', () => {
+  it('never renders raw HTML', () => {
+    const offenders = APP_AND_COMPONENTS.filter((file) =>
+      /dangerouslySetInnerHTML|\.innerHTML\s*=|outerHTML/.test(file.code),
+    ).map((file) => file.path);
+    expect(offenders).toEqual([]);
+  });
+
+  it('leaves the documented mention of innerHTML in a comment while the check ignores comments', () => {
+    // Guards the guard: the dashboard's own docblock says it never uses innerHTML, so a scan that
+    // did not strip comments would fail on prose rather than on code.
+    const dashboard = find(APP_AND_COMPONENTS, 'components/report/report-dashboard.tsx');
+    expect(dashboard.source).toContain('innerHTML');
+    expect(dashboard.code).not.toContain('innerHTML');
+  });
+});
+
+describe('only one component is a client component', () => {
+  it('marks exactly the demo action as client-side, and nothing under src', () => {
+    const withDirective = PRODUCTION.filter((file) => /['"]use client['"]/.test(file.code)).map(
+      (file) => file.path,
+    );
+    expect(withDirective).toEqual([CLIENT_FILE]);
+  });
+
+  it('keeps the server-only pipeline out of the client component', () => {
+    const client = find(APP_AND_COMPONENTS, CLIENT_FILE);
+    const forbidden = importsOf(client).filter(
+      (statement) =>
+        statement.specifier.includes('@google/genai') ||
+        statement.specifier.includes('ai/gemini') ||
+        statement.specifier.includes('lib/report/demo') ||
+        statement.specifier.includes('lib/ai/'),
+    );
+    expect(forbidden).toEqual([]);
+  });
+});
+
+describe('the Gemini SDK stays on the server', () => {
+  it('has no SDK import anywhere in app or components', () => {
+    const offenders = APP_AND_COMPONENTS.flatMap((file) =>
+      importsOf(file)
+        .filter((statement) => statement.specifier.includes('@google/genai'))
+        .map((statement) => `${file.path} -> ${statement.specifier}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('has no import of the Gemini client module anywhere in app or components', () => {
+    const offenders = APP_AND_COMPONENTS.flatMap((file) =>
+      importsOf(file)
+        .filter((statement) => /gemini/i.test(statement.specifier))
+        .map((statement) => `${file.path} -> ${statement.specifier}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('pins the analyse route to the node runtime so the key is never read on an edge runtime', () => {
+    const route = find(APP_AND_COMPONENTS, ROUTE_FILE);
+    expect(route.code).toMatch(/export const runtime = 'nodejs'/);
+  });
+});
+
+describe('the payload type crosses the boundary without its graph', () => {
+  it('imports the payload type only, never for its runtime values', () => {
+    const offenders = APP_AND_COMPONENTS.flatMap((file) =>
+      importsOf(file)
+        .filter((statement) => statement.specifier.includes('report/payload'))
+        .filter((statement) => !statement.typeOnly)
+        .map((statement) => `${file.path} -> ${statement.specifier}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('does not reach into the AI internals for types when a published type will do', () => {
+    const offenders = APP_AND_COMPONENTS.flatMap((file) =>
+      importsOf(file)
+        .filter((statement) => statement.specifier.includes('lib/ai/'))
+        .map((statement) => `${file.path} -> ${statement.specifier}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+});

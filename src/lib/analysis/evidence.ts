@@ -1,0 +1,204 @@
+/**
+ * Evidence assembly.
+ *
+ * Every fact the report may state — and every red flag — has to point at one of these records by
+ * id. Downstream (Phase 2) the model receives this list and must cite ids from it; anything citing
+ * an id that is not here is dropped. That is the mechanism that stops the app inventing videos,
+ * channels or numbers.
+ *
+ * Labels are written to be safe to show a model and to a user: they describe what was *liked,
+ * subscribed to, or saved*, never what was watched.
+ */
+
+import type { Evidence, KeywordBucketId, SignalSet } from './types';
+import { LATE_NIGHT_END_HOUR } from './config';
+import { fmtInt as fmt, percent as pct } from './util';
+
+/**
+ * Deterministic id builders. Kept in one place so red flags and (later) the prompt layer cannot
+ * drift apart on spelling.
+ */
+export const evidenceIds = {
+  counts: () => 'counts',
+  category: (categoryId: string | null) => `category:${categoryId ?? 'uncategorised'}`,
+  divergence: (categoryId: string | null) => `divergence:${categoryId ?? 'uncategorised'}`,
+  keyword: (id: KeywordBucketId) => `keyword:${id}`,
+  lateNight: () => 'timing:late-night',
+  peakHour: () => 'timing:peak-hour',
+  shortForm: () => 'duration:short-form',
+  obscurity: () => 'obscurity:low-views',
+  oldContent: () => 'recency:old-content',
+  velocity24h: () => 'velocity:24h',
+  velocity7d: () => 'velocity:7d',
+  topChannel: () => 'concentration:top-channel',
+} as const;
+
+function hourLabel(hour: number): string {
+  const suffix = hour < 12 ? 'am' : 'pm';
+  const twelve = hour % 12 === 0 ? 12 : hour % 12;
+  return `${twelve}${suffix}`;
+}
+
+export function buildEvidence(signalSet: SignalSet): Evidence[] {
+  const evidence: Evidence[] = [];
+  const { counts } = signalSet;
+  const totalLikes = counts.likedVideos;
+  const totalSubs = counts.subscriptions;
+
+  evidence.push({
+    id: evidenceIds.counts(),
+    kind: 'volume',
+    label:
+      `Snapshot contains ${fmt(totalLikes)} liked videos, ${fmt(totalSubs)} subscriptions ` +
+      `and ${fmt(counts.playlists)} playlists (${fmt(counts.playlistItems)} playlist items, ` +
+      `${fmt(counts.distinctLikedChannels)} distinct channels).`,
+    value: counts.total,
+  });
+
+  for (const category of signalSet.categories) {
+    evidence.push({
+      id: evidenceIds.category(category.categoryId),
+      kind: 'category',
+      label:
+        `${category.categoryName}: ${fmt(category.likedCount)} of ${fmt(totalLikes)} liked videos ` +
+        `(${pct(category.likedCount, totalLikes)}%) and ${fmt(category.subscribedCount)} of ` +
+        `${fmt(totalSubs)} subscribed channels (${pct(category.subscribedCount, totalSubs)}%).`,
+      value: category.likedCount,
+    });
+  }
+
+  for (const category of signalSet.categories) {
+    // Divergence compares the two sides, so it needs both. With no liked videos there is no liked
+    // share to compare against, and "0% of 0 liked videos" would be a fabricated measurement rather
+    // than a finding. The uncategorised bucket is skipped for the same reason concentration skips
+    // it: it is a gap in the data, not a category the user follows.
+    if (category.subscribedCount === 0) continue;
+    if (category.categoryId === null || totalLikes === 0) continue;
+    evidence.push({
+      id: evidenceIds.divergence(category.categoryId),
+      kind: 'divergence',
+      label:
+        `${category.categoryName} accounts for ${pct(category.subscribedCount, totalSubs)}% of ` +
+        `subscriptions but ${pct(category.likedCount, totalLikes)}% of liked videos.`,
+      value: category.divergence,
+    });
+  }
+
+  for (const bucket of signalSet.keywords) {
+    if (bucket.likedMatchCount === 0 && bucket.subscribedMatchCount === 0) continue;
+    evidence.push({
+      id: evidenceIds.keyword(bucket.id),
+      kind: 'keyword',
+      label:
+        `Titles mentioning ${bucket.label}: ${fmt(bucket.likedMatchCount)} of ${fmt(totalLikes)} ` +
+        `liked videos (${pct(bucket.likedMatchCount, totalLikes)}%); ` +
+        `${fmt(bucket.subscribedMatchCount)} of ${fmt(totalSubs)} subscribed channels match ` +
+        `(${pct(bucket.subscribedMatchCount, totalSubs)}%).`,
+      value: bucket.likedMatchCount,
+    });
+  }
+
+  const likedWithDates = signalSet.likeHours.reduce((sum, hour) => sum + hour.count, 0);
+  if (likedWithDates > 0) {
+    const lateNightCount = signalSet.likeHours
+      .filter((hour) => hour.hour < LATE_NIGHT_END_HOUR)
+      .reduce((sum, hour) => sum + hour.count, 0);
+    evidence.push({
+      id: evidenceIds.lateNight(),
+      kind: 'timing',
+      label:
+        `${fmt(lateNightCount)} of ${fmt(likedWithDates)} dated liked videos ` +
+        `(${pct(lateNightCount, likedWithDates)}%) were liked between midnight and 5am local time ` +
+        `in ${signalSet.timeZone}.`,
+      value: lateNightCount,
+    });
+  }
+
+  if (signalSet.peakLikeHour !== null) {
+    const hour = signalSet.likeHours[signalSet.peakLikeHour];
+    if (hour) {
+      evidence.push({
+        id: evidenceIds.peakHour(),
+        kind: 'timing',
+        label:
+          `The busiest local hour for likes is ${hourLabel(hour.hour)}, with ` +
+          `${fmt(hour.count)} liked videos (${pct(hour.count, likedWithDates)}%).`,
+        value: hour.count,
+      });
+    }
+  }
+
+  if (signalSet.shortForm.denominator > 0) {
+    evidence.push({
+      id: evidenceIds.shortForm(),
+      kind: 'duration',
+      label:
+        `${fmt(signalSet.shortForm.count)} of ${fmt(signalSet.shortForm.denominator)} liked videos ` +
+        `with a known duration (${pct(signalSet.shortForm.count, signalSet.shortForm.denominator)}%) ` +
+        `are under ${signalSet.shortForm.thresholdSeconds} seconds.`,
+      value: signalSet.shortForm.count,
+    });
+  }
+
+  if (signalSet.obscurity.denominator > 0) {
+    evidence.push({
+      id: evidenceIds.obscurity(),
+      kind: 'obscurity',
+      label:
+        `${fmt(signalSet.obscurity.countUnderThreshold)} of ` +
+        `${fmt(signalSet.obscurity.denominator)} liked videos with a known view count ` +
+        `(${pct(signalSet.obscurity.countUnderThreshold, signalSet.obscurity.denominator)}%) have ` +
+        `under ${fmt(signalSet.obscurity.threshold)} views. Median view count of liked videos: ` +
+        `${fmt(signalSet.obscurity.medianViewCount ?? 0)}.`,
+      value: signalSet.obscurity.countUnderThreshold,
+    });
+  }
+
+  if (signalSet.recencyLag.denominator > 0) {
+    evidence.push({
+      id: evidenceIds.oldContent(),
+      kind: 'recency',
+      label:
+        `${fmt(signalSet.recencyLag.countOlderThanYear)} of ` +
+        `${fmt(signalSet.recencyLag.denominator)} liked videos ` +
+        `(${pct(signalSet.recencyLag.countOlderThanYear, signalSet.recencyLag.denominator)}%) were ` +
+        `already over a year old at the time they were liked.`,
+      value: signalSet.recencyLag.countOlderThanYear,
+    });
+  }
+
+  if (totalSubs > 0) {
+    evidence.push({
+      id: evidenceIds.velocity24h(),
+      kind: 'velocity',
+      label:
+        `The busiest single 24-hour window contains ${fmt(signalSet.velocity.maxIn24h)} new ` +
+        `subscriptions; the busiest 7-day window contains ` +
+        `${fmt(signalSet.velocity.maxIn7d)}.`,
+      value: signalSet.velocity.maxIn24h,
+    });
+    evidence.push({
+      id: evidenceIds.velocity7d(),
+      kind: 'velocity',
+      label:
+        `Subscriptions span ${fmt(signalSet.velocity.spanDays)} days across ` +
+        `${fmt(signalSet.velocity.activeDays)} distinct local days.`,
+      value: signalSet.velocity.maxIn7d,
+    });
+  }
+
+  if (totalLikes > 0 && signalSet.concentration.topChannel !== null) {
+    const top = signalSet.concentration.topChannel;
+    evidence.push({
+      id: evidenceIds.topChannel(),
+      kind: 'concentration',
+      label:
+        `${top.channelTitle} accounts for ${fmt(Math.round(signalSet.concentration.topChannelShare * totalLikes))} ` +
+        `of ${fmt(totalLikes)} liked videos ` +
+        `(${pct(signalSet.concentration.topChannelShare * totalLikes, totalLikes)}%).`,
+      value: signalSet.concentration.topChannelShare,
+    });
+  }
+
+  return evidence;
+}

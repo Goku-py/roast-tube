@@ -1,0 +1,186 @@
+# Phase 4A resumption checklist
+
+**Status:** Phase 4 preparation complete. Phase 4A (real YouTube ingestion) is **blocked**, waiting on a
+Google Cloud project with the YouTube Data API v3 enabled.
+
+**Nothing in this repository has ever called the live YouTube API.** No live Gemini call has been made
+either. Every claim below that says "verified" was verified against this repository's own contracts,
+fixtures and tests — never against a provider response. Where that distinction matters, it says so.
+
+Read `PLAN.md` for the specification. That file is the source of truth and was not modified; §2 (quota)
+and §11 (privacy) are the sections Phase 4A is most likely to contradict.
+
+---
+
+## 1. Do this first
+
+There is no `youtube/` layer yet: `src/lib/youtube/` does not exist. Everything downstream of it is
+already written, total, and tested against the `RawActivity` contract in `src/lib/analysis/types.ts`.
+
+So Phase 4A is one bounded job: **write the adapter from `youtube/v3` responses to `RawActivity`, and
+record real responses as fixtures.** Nothing in `src/lib/analysis/` or `src/lib/ai/` should need to
+change. If it does, that is a defect to demonstrate with a failing test first — not a refactor.
+
+The adapter must not read the clock, the environment, or the network outside its own fetch calls, and
+must not be imported by anything under `src/lib/analysis/` (a static test enforces the direction).
+
+---
+
+## 2. Assumptions that only a real response can settle
+
+Each row is a decision currently resting on a hand-written fixture. `types.ts` line numbers are where the
+assumption is encoded. "If wrong" is what actually breaks — not a restatement of the assumption.
+
+| # | Assumption | Encoded at | Validate with | If wrong |
+|---|---|---|---|---|
+| A1 | On the likes playlist, `playlistItems.list` → `snippet.publishedAt` is **when the user liked** the video | `types.ts:53` | One live call; compare against a like you know the date of | `likedAt` is wrong, so the like-hour histogram, the late-night flag and the recency lag all shift together |
+| A2 | `videos.list` → `contentDetails.duration` parses ISO-8601 into seconds | `types.ts:55` | Live call including a livestream (returns `P0D`) and a video over an hour | `durationSeconds` null → `invalid-duration`; short-form share silently wrong |
+| A3 | `statistics.viewCount` / `likeCount` arrive as **strings**, and are *absent* rather than `"0"` when hidden | `types.ts:57-59`, `sanitize.coerceNumeric` | Live call on a video with hidden like count | A hidden count read as `0` fabricates obscurity. The code refuses empty strings, but the *field mapping* is untested |
+| A4 | `channels.list` → `statistics.subscriberCount`, with `hiddenSubscriberCount: true` meaning `null` | `types.ts:40` | Live call on a channel that hides subscribers | The report header prints a wrong subscriber number |
+| A5 | `videoCategories.list` ids resolve for the requested region and are stable | `types.ts:89` | Live call for the target region; compare ids to the fixtures' `CATEGORY_NAMES` | Names degrade to `Category 42`; category red flags quote raw ids |
+| A6 | `subscriptions.list` → `snippet.publishedAt` is **when the user subscribed** | `types.ts:71` | Live call | The subscription-velocity burst flag lands on the wrong window |
+| A7 | Three pages of the likes playlist is enough, and there is no total to compare against | PLAN §2; warning `likes-may-be-incomplete` | Live call on a heavy account; count what actually comes back | Report under-counts likes. The warning already tells the user, so this degrades honestly |
+| A8 | Every provider timestamp carries a UTC offset | `sanitize.parseDateMs` rejects offset-less date-times | Confirm live shapes are RFC3339 ending in `Z` | Every date is dropped → `invalid-*-date` warnings. Guarded in code, but only the adversarial fixtures exercise the guard |
+| A9 | Provider failures map to `status: 'unavailable'` — 403 `quotaExceeded`, 401, 429, 5xx | `types.ts:24` has only `ok \| empty \| unavailable` | One call with a bad token, one with exhausted quota | **A failed source reads as `empty`**: the report says "you have nothing" instead of "we could not read it" |
+
+A3, A8 and A9 are the three where a wrong assumption produces a *confident* wrong report rather than a
+degraded one. Give those the first live calls.
+
+---
+
+## 3. Blocker: subscription categories versus the quota budget
+
+`RawSubscription.categoryId` documents itself as "resolved *upstream* by the youtube/ layer from the
+channel's recent uploads" (`types.ts:65-70`) — because `subscriptions.list` returns no category.
+
+**PLAN §2's quota table budgets no call for that.** Its ~18 units cover `channels.list`,
+`videoCategories.list`, `subscriptions.list`, `playlistItems.list` (likes), `playlists.list`,
+`playlistItems.list` (per playlist) and `videos.list`. Resolving a category per subscribed channel means
+at least one extra call per distinct channel — for a 150-subscription account, 150+ calls instead of 3,
+and `search.list` (100 units each) is explicitly off the table.
+
+This is not merely a quota concern, it changes output. Null subscription categories land in the
+`UNCATEGORISED_ID` bucket (`metrics.ts:52-56`), and the divergence rule **skips that bucket outright**
+(`contradictions.ts:36`: `if (category.categoryId === null || totalLikes === 0) continue;`).
+
+Consequence: **fixture A's headline red flag cannot be reproduced from real data under the current
+quota plan.** "The Productivity Procrastinator" is defined by its Education divergence, and every one of
+its 18 subscriptions carries a real category the budgeted calls never fetch.
+
+Phase 4A must pick one, deliberately:
+
+1. **Resolve categories for subscribed channels** with a cached, batched `videos.list` against each
+   channel's uploads playlist. Correct, but multiplies the per-report unit cost and needs the PLAN §2
+   budget rewritten.
+2. **Accept null subscription categories.** The divergence flag goes quiet for everyone. Fixture A's
+   `notes` and the archetype's marketing copy then overstate what a real account can produce.
+3. **Redefine divergence on likable data** — e.g. compare the liked categories against the categories of
+   videos from subscribed channels that the user *did* like. No extra calls, but it is a different
+   metric and needs its own threshold work and tests.
+
+Option 3 is the only one that fits the budget *and* keeps the flag meaningful. It is also a change to the
+analysis contract, so per the Phase 4 rules it needs a demonstrated defect and its own tests — treat it
+as a separate, explicitly-approved task, not something to slip into the adapter.
+
+---
+
+## 4. Pagination: decide the representation gap before writing the adapter
+
+Three related gaps, all currently unrepresentable:
+
+1. **`DataSourceStatus` is `'ok' | 'empty' | 'unavailable'`** (`types.ts:24`). There is no way for a
+   partially-paged fetch to say "I stopped early". `DataSourceReport.itemCount` means *what we got*, not
+   *what exists*, and nothing distinguishes the two.
+2. **`RawPlaylist.itemVideoIds` is documented "first page ... if fetched"** (`types.ts:79`) and is
+   **never populated by any fixture** — every synthetic playlist ships `[]`. The analysis layer never
+   reads it either: `metrics.ts:301` sums `playlist.itemCount` (the declared total, from
+   `playlists.list`, no pagination needed). So `itemVideoIds` and `itemTitles` are currently dead weight
+   in the contract.
+3. **Nothing anywhere tracks `nextPageToken`, pages fetched, or a truncation flag.** Pagination is
+   entirely the adapter's business, with no channel to report that it gave up.
+
+There is a partial safety net: `sanitize.ts:324` clamps
+`itemCount: Math.max(declared, itemVideoIds.length, itemTitles.length)`, so a count can never *shrink* to
+the page size. `tests/unit/fixture-contract.test.ts` locks that in.
+
+Decide explicitly: either delete `itemVideoIds`/`itemTitles` from `RawPlaylist`, or define what consumes
+them. Adding a `'truncated'` status is the honest option but is a contract change and needs its own
+justification. Do not leave the fields half-alive.
+
+---
+
+## 5. Environment, secrets, and boundaries
+
+Verified in this phase:
+
+- `process.env` is read in exactly one place under `src/`: `src/lib/ai/gemini.ts`. A test enforces that,
+  and another forbids `NEXT_PUBLIC_` / `VITE_` / `PUBLIC_` prefixes in `src/`.
+- `app/` and `components/` contain no `process.env` reads at all.
+- `GEMINI_API_KEY` is absent in this environment. The no-credential path is covered: all five demo keys
+  produce a report with `roast.source === 'template'` (`report-demo.test.ts:86`), and a bogus key
+  behaves the same (`ai-generate.test.ts:280,318`). **The demo runs with no OAuth client and no Gemini
+  key.** Nothing on the landing page or the report page reaches for a Google account or a YouTube
+  endpoint (`e2e/demo.spec.ts:24`).
+- The only `AIza`-shaped strings in the repo are deliberate redaction-test values in
+  `ai-generate.test.ts:255-260`. Nothing else matches a credential pattern.
+- Phase 3's production client-bundle scan found zero server-only identifiers and zero secrets in
+  `.next/static`, with `.next/server` as the negative control. Re-run it after the adapter lands.
+
+Changed in this phase:
+
+- **`.gitignore`** previously ignored only `.env` and `.env.local`. Next.js also loads
+  `.env.production`, `.env.development` and `.env.test`, so a key placed in any of those would have been
+  committed. The patterns are now `.env` + `.env.*` with `!.env.example` restored. (This is not a git
+  repository, so nothing was ever committed — the fix is for when it becomes one.)
+- **`.env.example`** added: documents `GEMINI_API_KEY` (optional, template fallback) and `GEMINI_MODEL`
+  (optional, default pinned), and lists the Phase 4A variables as commented placeholders so the gap is
+  visible. Every entry is server-only.
+
+Still missing for Phase 4A: OAuth client id/secret and redirect URI, an `AUTH_SECRET`, and
+`permissions-policy` / CSP decisions for whatever origin the OAuth flow ends up on. All YouTube scopes
+are sensitive, so a second Google account cannot connect until the app is verified or the account is on
+a test-user list — budget for that, it is a multi-week review.
+
+---
+
+## 6. Ordered steps once the project exists
+
+1. Confirm the API is enabled and quota is 10,000 units/day on the new project. Record the project id
+   somewhere durable.
+2. Enable the YouTube Data API v3 only. Do not enable anything the app does not call.
+3. Configure the OAuth consent screen as *External / Testing* and add your own account as a test user.
+   Request the read-only scopes the app needs; all are sensitive, so expect the "unverified app" warning.
+4. Write `src/lib/youtube/` — responses in, `RawActivity` out. Round one is a **script, not app code**:
+   call each endpoint once, dump the raw JSON to disk under a scratch directory, and read it.
+5. Settle A1–A9 against those dumps **before** writing the normalizer. Do not guess and adjust later.
+6. Reconcile §3 (subscription categories) and §4 (pagination) — both are design decisions that must be
+   made before the adapter's shape is fixed.
+7. Turn each dump into a recorded fixture with `provenance: 'recorded'`. The synthetic fixtures stay:
+   they are the only ones that cover the sparse and hostile paths, and `synthetic.ts`'s own doc comment
+   says to replace them only when real ones exist — not to delete them.
+8. Add contract tests that run the recorded fixtures through `analyze` and assert the *specific*
+   expectations in each fixture's `notes`. Recorded data replaces the guesswork, not the assertions.
+9. Only then wire the adapter behind the existing `/api/analyze` contract. The endpoint's accepted input
+   is a fixture key by design; add a real path beside it rather than widening that schema.
+10. Re-run the client-bundle scan, and re-check `.gitignore` against whatever OAuth library writes to disk.
+
+---
+
+## 7. Definition of done for Phase 4A
+
+- Every row in §2 is either validated against a real response or explicitly deferred with a reason.
+- §§3 and 4 are decided in writing, and the decision is reflected in `types.ts`.
+- An adapter exists that turns a real authenticated session into an `AnalysisResult` with no change to
+  `src/lib/analysis/` or `src/lib/ai/`.
+- Recorded fixtures exist, and `npm test`, `npm run typecheck`, `npm run build` and `npx playwright test`
+  all pass with them in place.
+- A report generated from a real account survives the client-bundle secret scan.
+- `PLAN.md` §2's quota table matches what the adapter actually calls.
+
+---
+
+## 8. Not started, on purpose
+
+No OAuth flow, no token storage, no refresh handling. No live YouTube or Gemini call. No Postgres, no
+persistence, no share links, no billing. `PLAN.md` §13 assigns those to later phases, and the Phase 4
+brief explicitly excludes implementing speculative flows.

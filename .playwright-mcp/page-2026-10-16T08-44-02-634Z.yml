@@ -1,0 +1,209 @@
+- generic [active] [ref=f4e1]:
+  - link "Skip to content" [ref=f4e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=f4e3]:
+    - banner [ref=f4e4]:
+      - generic [ref=f4e5]:
+        - link "RoastTube" [ref=f4e6] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f4e7]:
+          - generic [ref=f4e8]: The Thin Library
+          - generic [ref=f4e9]: Synthetic data
+    - main [ref=f4e10]:
+      - generic [ref=f4e11]:
+        - article [ref=f4e12]:
+          - generic [ref=f4e13]:
+            - paragraph [ref=f4e14]: Demo · synthetic data
+            - paragraph [ref=f4e15]: written deterministically, no model
+          - paragraph [ref=f4e16]: Case file · sparse
+          - heading "The algorithm has no opinion yet. This report is based on 5 collected items, which is not much to go on." [level=1] [ref=f4e17]
+          - generic [ref=f4e18]: counts
+          - region [ref=f4e21]:
+            - generic [ref=f4e22]:
+              - heading "01 — Brain-rot score" [level=2] [ref=f4e23]
+              - generic [ref=f4e24]: confidence low
+            - generic [ref=f4e25]:
+              - paragraph [ref=f4e26]: 20/100
+              - paragraph [ref=f4e27]: Mild
+            - generic [ref=f4e28]:
+              - img "Brain-rot score 20 out of 100, in the mild band" [ref=f4e29]
+              - generic [ref=f4e30]:
+                - paragraph [ref=f4e31]: 0–33 · Mild
+                - paragraph [ref=f4e32]: 34–66 · Notable
+                - paragraph [ref=f4e33]: 67–100 · Severe
+            - group [ref=f4e34]:
+              - generic "How that number is built (8 weighted components)" [ref=f4e35] [cursor=pointer]
+          - region [ref=f4e36]:
+            - heading "02 — Archetype" [level=2] [ref=f4e37]
+            - paragraph [ref=f4e38]: The Algorithm Has No Opinion Yet
+            - paragraph [ref=f4e39]: Come back once the liked videos, saved playlists and subscribed channels add up to something worth reading.
+            - generic [ref=f4e40]: counts
+            - paragraph [ref=f4e42]: Selected by rule id insufficient-data · match strength 100%
+            - paragraph [ref=f4e43]: No runner-up cleared the threshold, so this label is the only one the data supports.
+            - group [ref=f4e44]:
+              - generic "Generation notes (1)" [ref=f4e45] [cursor=pointer]
+          - status [ref=f4e46]:
+            - heading "Not much to go on" [level=2] [ref=f4e47]
+            - paragraph [ref=f4e48]: There were too few items for a report that means anything, so the archetype is withheld rather than guessed at and no red flags are claimed. The counts below are still exact.
+          - region [ref=f4e49]:
+            - heading "03 — The roast" [level=2] [ref=f4e50]
+            - list [ref=f4e51]:
+              - listitem [ref=f4e52]:
+                - paragraph [ref=f4e53]: "Music: 2 of 4 liked videos (50%) and 0 of 1 subscribed channels (0%)."
+                - generic [ref=f4e54]: category:10
+              - listitem [ref=f4e56]:
+                - paragraph [ref=f4e57]: "Education: 1 of 4 liked videos (25%) and 1 of 1 subscribed channels (100%)."
+                - generic [ref=f4e58]: category:27
+              - listitem [ref=f4e60]:
+                - paragraph [ref=f4e61]: "Science & Technology: 1 of 4 liked videos (25%) and 0 of 1 subscribed channels (0%)."
+                - generic [ref=f4e62]: category:28
+              - listitem [ref=f4e64]:
+                - paragraph [ref=f4e65]: Education accounts for 100% of subscriptions but 25% of liked videos.
+                - generic [ref=f4e66]: divergence:27
+              - listitem [ref=f4e68]:
+                - paragraph [ref=f4e69]: "Titles mentioning tutorials and how-to: 1 of 4 liked videos (25%); 1 of 1 subscribed channels match (100%)."
+                - generic [ref=f4e70]: keyword:tutorial
+              - listitem [ref=f4e72]:
+                - paragraph [ref=f4e73]: 0 of 4 dated liked videos (0%) were liked between midnight and 5am local time in UTC.
+                - generic [ref=f4e74]: timing:late-night
+          - region [ref=f4e76]:
+            - generic [ref=f4e77]:
+              - heading "04 — Evidence" [level=2] [ref=f4e78]
+              - generic [ref=f4e79]: 14 records
+            - paragraph [ref=f4e80]: Each one is a count, share or summary computed from your library. The wordings here are produced by the analysis layer, not by the roast engine.
+            - list [ref=f4e81]:
+              - listitem [ref=f4e82]:
+                - generic [ref=f4e83]: "[counts]"
+                - generic [ref=f4e84]: Snapshot contains 4 liked videos, 1 subscriptions and 0 playlists (0 playlist items, 4 distinct channels).
+                - generic [ref=f4e85]: volume · value 5
+              - listitem [ref=f4e86]:
+                - generic [ref=f4e87]: "[category:10]"
+                - generic [ref=f4e88]: "Music: 2 of 4 liked videos (50%) and 0 of 1 subscribed channels (0%)."
+                - generic [ref=f4e89]: category · value 2
+              - listitem [ref=f4e90]:
+                - generic [ref=f4e91]: "[category:27]"
+                - generic [ref=f4e92]: "Education: 1 of 4 liked videos (25%) and 1 of 1 subscribed channels (100%)."
+                - generic [ref=f4e93]: category · value 1
+              - listitem [ref=f4e94]:
+                - generic [ref=f4e95]: "[category:28]"
+                - generic [ref=f4e96]: "Science & Technology: 1 of 4 liked videos (25%) and 0 of 1 subscribed channels (0%)."
+                - generic [ref=f4e97]: category · value 1
+              - listitem [ref=f4e98]:
+                - generic [ref=f4e99]: "[divergence:27]"
+                - generic [ref=f4e100]: Education accounts for 100% of subscriptions but 25% of liked videos.
+                - generic [ref=f4e101]: divergence · value 0.75
+              - listitem [ref=f4e102]:
+                - generic [ref=f4e103]: "[keyword:tutorial]"
+                - generic [ref=f4e104]: "Titles mentioning tutorials and how-to: 1 of 4 liked videos (25%); 1 of 1 subscribed channels match (100%)."
+                - generic [ref=f4e105]: keyword · value 1
+              - listitem [ref=f4e106]:
+                - generic [ref=f4e107]: "[timing:late-night]"
+                - generic [ref=f4e108]: 0 of 4 dated liked videos (0%) were liked between midnight and 5am local time in UTC.
+                - generic [ref=f4e109]: timing · value 0
+              - listitem [ref=f4e110]:
+                - generic [ref=f4e111]: "[timing:peak-hour]"
+                - generic [ref=f4e112]: The busiest local hour for likes is 10am, with 1 liked videos (25%).
+                - generic [ref=f4e113]: timing · value 1
+              - listitem [ref=f4e114]:
+                - generic [ref=f4e115]: "[duration:short-form]"
+                - generic [ref=f4e116]: 0 of 4 liked videos with a known duration (0%) are under 60 seconds.
+                - generic [ref=f4e117]: duration · value 0
+              - listitem [ref=f4e118]:
+                - generic [ref=f4e119]: "[obscurity:low-views]"
+                - generic [ref=f4e120]: "4 of 4 liked videos with a known view count (100%) have under 10,000 views. Median view count of liked videos: 2,500."
+                - generic [ref=f4e121]: obscurity · value 4
+              - listitem [ref=f4e122]:
+                - generic [ref=f4e123]: "[recency:old-content]"
+                - generic [ref=f4e124]: 0 of 4 liked videos (0%) were already over a year old at the time they were liked.
+                - generic [ref=f4e125]: recency · value 0
+              - listitem [ref=f4e126]:
+                - generic [ref=f4e127]: "[velocity:24h]"
+                - generic [ref=f4e128]: The busiest single 24-hour window contains 1 new subscriptions; the busiest 7-day window contains 1.
+                - generic [ref=f4e129]: velocity · value 1
+              - listitem [ref=f4e130]:
+                - generic [ref=f4e131]: "[velocity:7d]"
+                - generic [ref=f4e132]: Subscriptions span 0 days across 1 distinct local days.
+                - generic [ref=f4e133]: velocity · value 1
+              - listitem [ref=f4e134]:
+                - generic [ref=f4e135]: "[concentration:top-channel]"
+                - generic [ref=f4e136]: Tutorial Labs accounts for 1 of 4 liked videos (25%).
+                - generic [ref=f4e137]: concentration · value 0.25
+            - group [ref=f4e138]:
+              - generic "Category mix (3)" [ref=f4e139] [cursor=pointer]
+            - group [ref=f4e140]:
+              - generic "Title vocabulary (8)" [ref=f4e141] [cursor=pointer]
+          - region [ref=f4e142]:
+            - heading "05 — Sources and limitations" [level=2] [ref=f4e143]
+            - generic [ref=f4e144]:
+              - generic [ref=f4e145]:
+                - term [ref=f4e146]: Liked videos
+                - definition [ref=f4e147]: "4"
+              - generic [ref=f4e148]:
+                - term [ref=f4e149]: Subscriptions
+                - definition [ref=f4e150]: "1"
+              - generic [ref=f4e151]:
+                - term [ref=f4e152]: Playlists
+                - definition [ref=f4e153]: "0"
+              - generic [ref=f4e154]:
+                - term [ref=f4e155]: Items in playlists
+                - definition [ref=f4e156]: "0"
+              - generic [ref=f4e157]:
+                - term [ref=f4e158]: Distinct channels
+                - definition [ref=f4e159]: "4"
+              - generic [ref=f4e160]:
+                - term [ref=f4e161]: Distinct categories
+                - definition [ref=f4e162]: "3"
+              - generic [ref=f4e163]:
+                - term [ref=f4e164]: Total items
+                - definition [ref=f4e165]: "5"
+              - generic [ref=f4e166]:
+                - term [ref=f4e167]: Time zone
+                - definition [ref=f4e168]: UTC
+            - group [ref=f4e169]:
+              - generic "Where the data came from (6)" [ref=f4e170] [cursor=pointer]
+            - generic [ref=f4e171]:
+              - heading "What this report cannot say" [level=3] [ref=f4e172]
+              - list [ref=f4e173]:
+                - listitem [ref=f4e174]: YouTube does not expose viewing history or time spent to any app. This report is built from what you collected — likes, saved playlists, subscriptions — and never claims what was opened, finished or how long anything took.
+                - listitem [ref=f4e175]: The liked-videos collection can return fewer items than the account holds, so counts describe what the collection exposed rather than the whole account.
+                - listitem [ref=f4e176]:
+                  - text: likes-may-be-incomplete — The liked-videos playlist returned via the YouTube Data API can be a subset of the account’s actual likes. Counts describe what the API exposed, not necessarily the whole account.
+                  - generic [ref=f4e177]: (4 affected)
+                - listitem [ref=f4e178]:
+                  - text: sparse-data — Only 5 items were available, below the 10 needed for a report that means much. The archetype is reported as insufficient-data and no red flags are claimed on this little evidence.
+                  - generic [ref=f4e179]: (5 affected)
+            - generic [ref=f4e180]:
+              - paragraph [ref=f4e181]: Demo library The Thin Library (sparse) · synthetic data · generated 2025-05-10T12:00:00.000Z
+              - paragraph [ref=f4e182]: "Expects: insufficient-data archetype, low confidence, zero red flags. Four likes and one subscription, all readable, below every red-flag threshold."
+        - generic [ref=f4e183]:
+          - generic [ref=f4e184]:
+            - heading "Next in the issue" [level=2] [ref=f4e185]
+            - link "Run the roast yourself" [ref=f4e186] [cursor=pointer]:
+              - /url: /#demo
+          - list [ref=f4e187]:
+            - listitem [ref=f4e188]:
+              - link "The Productivity Procrastinator Saved tutorials, subscribed learning channels, and likes that never follow through." [ref=f4e189] [cursor=pointer]:
+                - /url: /report/productivity-procrastinator
+                - text: The Productivity Procrastinator
+                - generic [ref=f4e190]: Saved tutorials, subscribed learning channels, and likes that never follow through.
+            - listitem [ref=f4e191]:
+              - link "The Ranked-Game Menace One category, one channel, and a suspicious amount of late-night queuing." [ref=f4e192] [cursor=pointer]:
+                - /url: /report/ranked-menace
+                - text: The Ranked-Game Menace
+                - generic [ref=f4e193]: One category, one channel, and a suspicious amount of late-night queuing.
+            - listitem [ref=f4e194]:
+              - link "The Thin Library Too little data to label anyone — included to show the honest version of that." [ref=f4e195] [cursor=pointer]:
+                - /url: /report/sparse
+                - text: The Thin Library
+                - generic [ref=f4e196]: Too little data to label anyone — included to show the honest version of that.
+            - listitem [ref=f4e197]:
+              - link "The Hype Cycle Hostage Subscriptions arrive in bursts and the likes all point at this month." [ref=f4e198] [cursor=pointer]:
+                - /url: /report/burst-subscriber
+                - text: The Hype Cycle Hostage
+                - generic [ref=f4e199]: Subscriptions arrive in bursts and the likes all point at this month.
+            - listitem [ref=f4e200]:
+              - link "The Empty Library A connected account with nothing in it yet. The report says so instead of inventing a personality." [ref=f4e201] [cursor=pointer]:
+                - /url: /report/empty-library
+                - text: The Empty Library
+                - generic [ref=f4e202]: A connected account with nothing in it yet. The report says so instead of inventing a personality.
+  - alert [ref=f4e203]

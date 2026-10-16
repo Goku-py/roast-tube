@@ -1,0 +1,133 @@
+- generic [active] [ref=f2e1]:
+  - link "Skip to content" [ref=f2e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=f2e3]:
+    - banner [ref=f2e4]:
+      - generic [ref=f2e5]:
+        - link "RoastTube" [ref=f2e6] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f2e7]:
+          - generic [ref=f2e8]: Issue №1 · synthetic edition
+          - generic [ref=f2e9]: Synthetic data only
+          - navigation [ref=f2e10]:
+            - link "The line-up" [ref=f2e11] [cursor=pointer]:
+              - /url: "#demo"
+            - link "Method" [ref=f2e12] [cursor=pointer]:
+              - /url: "#method"
+    - main [ref=f2e13]:
+      - generic [ref=f2e14]:
+        - generic [ref=f2e15]:
+          - generic [ref=f2e16]:
+            - paragraph [ref=f2e17]: An unsolicited review of your viewing personality
+            - heading "Your YouTube taste is a public safety concern. And it is all on file." [level=1] [ref=f2e18]:
+              - generic [ref=f2e19]: Your YouTube
+              - generic [ref=f2e20]: taste is a
+              - generic [ref=f2e21]: public safety
+              - generic [ref=f2e22]: concern.
+              - generic [ref=f2e23]: And it is all on file.
+            - paragraph [ref=f2e24]: RoastTube counts what you liked, saved and subscribed to — never what you watched — and hands down a verdict you can check line by line.
+            - generic [ref=f2e25]:
+              - link "Roast my YouTube" [ref=f2e26] [cursor=pointer]:
+                - /url: "#demo"
+              - link "Open a sample report" [ref=f2e27] [cursor=pointer]:
+                - /url: /report/productivity-procrastinator
+            - paragraph [ref=f2e28]: This build connects to nothing. Every library here is invented, so the machinery can be judged before anyone is asked to hand over a Google account.
+          - complementary [ref=f2e29]:
+            - generic [ref=f2e30]:
+              - paragraph [ref=f2e31]: Specimen
+              - paragraph [ref=f2e32]: Not your data
+            - paragraph [ref=f2e33]: The Hype Cycle Hostage
+            - paragraph [ref=f2e34]: The playlist says “Learn Guitar”. The likes say “Guitar Shop Reviews”. The gap is the story.
+            - generic [ref=f2e35]:
+              - generic [ref=f2e36]:
+                - paragraph [ref=f2e37]: Brain-rot
+                - paragraph [ref=f2e38]: "68"
+              - paragraph [ref=f2e39]: Severe
+            - paragraph [ref=f2e40]: Sample numbers, not yours. Pick a library below and one gets filed for real.
+        - generic [ref=f2e41]:
+          - generic [ref=f2e42]:
+            - heading "The line-up" [level=2] [ref=f2e43]
+            - paragraph [ref=f2e44]: Five fabricated libraries, each written to trip a different kind of behaviour. Every report below is labelled synthetic, and each one is produced by the same code that would read a real shelf.
+          - generic [ref=f2e47]:
+            - group "Pick a sample library" [ref=f2e48]:
+              - generic [ref=f2e50]:
+                - generic [ref=f2e51] [cursor=pointer]:
+                  - generic [ref=f2e52]:
+                    - generic [ref=f2e53]: "01"
+                    - generic [ref=f2e54]: productivity-procrastinator
+                  - generic [ref=f2e55]:
+                    - radio "The Productivity Procrastinator" [checked] [ref=f2e56]
+                    - generic [ref=f2e57]: The Productivity Procrastinator
+                  - generic [ref=f2e58]: Saved tutorials, subscribed learning channels, and likes that never follow through.
+                - generic [ref=f2e59] [cursor=pointer]:
+                  - generic [ref=f2e60]:
+                    - generic [ref=f2e61]: "02"
+                    - generic [ref=f2e62]: ranked-menace
+                  - generic [ref=f2e63]:
+                    - radio "The Ranked-Game Menace" [ref=f2e64]
+                    - generic [ref=f2e65]: The Ranked-Game Menace
+                  - generic [ref=f2e66]: One category, one channel, and a suspicious amount of late-night queuing.
+                - generic [ref=f2e67] [cursor=pointer]:
+                  - generic [ref=f2e68]:
+                    - generic [ref=f2e69]: "03"
+                    - generic [ref=f2e70]: sparse
+                  - generic [ref=f2e71]:
+                    - radio "The Thin Library" [ref=f2e72]
+                    - generic [ref=f2e73]: The Thin Library
+                  - generic [ref=f2e74]: Too little data to label anyone — included to show the honest version of that.
+                - generic [ref=f2e75] [cursor=pointer]:
+                  - generic [ref=f2e76]:
+                    - generic [ref=f2e77]: "04"
+                    - generic [ref=f2e78]: burst-subscriber
+                  - generic [ref=f2e79]:
+                    - radio "The Hype Cycle Hostage" [ref=f2e80]
+                    - generic [ref=f2e81]: The Hype Cycle Hostage
+                  - generic [ref=f2e82]: Subscriptions arrive in bursts and the likes all point at this month.
+                - generic [ref=f2e83] [cursor=pointer]:
+                  - generic [ref=f2e84]:
+                    - generic [ref=f2e85]: "05"
+                    - generic [ref=f2e86]: empty-library
+                  - generic [ref=f2e87]:
+                    - radio "The Empty Library" [ref=f2e88]
+                    - generic [ref=f2e89]: The Empty Library
+                  - generic [ref=f2e90]: A connected account with nothing in it yet. The report says so instead of inventing a personality.
+            - generic [ref=f2e91]:
+              - button "Roast my YouTube" [ref=f2e92]
+              - paragraph [ref=f2e93]: No account needed. Every sample is synthetic and labelled as such.
+        - generic [ref=f2e94]:
+          - generic [ref=f2e95]:
+            - heading "Method" [level=2] [ref=f2e96]
+            - paragraph [ref=f2e97]: Four passes, all deterministic. Nothing about you is inferred, and nothing is read that you did not collect.
+          - list [ref=f2e98]:
+            - listitem [ref=f2e99]:
+              - generic [ref=f2e100]: "01"
+              - generic [ref=f2e101]:
+                - heading "Your collections, counted" [level=3] [ref=f2e102]
+                - paragraph [ref=f2e103]: Liked videos, saved playlists, subscriptions and the video metadata behind them. Counts and shares, computed by our own code.
+            - listitem [ref=f2e104]:
+              - generic [ref=f2e105]: "02"
+              - generic [ref=f2e106]:
+                - heading "Signals, not guesses" [level=3] [ref=f2e107]
+                - paragraph [ref=f2e108]: Category mix, title vocabulary, the hours you like things, short-form share, subscription velocity, how far back the shelf goes.
+            - listitem [ref=f2e109]:
+              - generic [ref=f2e110]: "03"
+              - generic [ref=f2e111]:
+                - heading "A score and a label" [level=3] [ref=f2e112]
+                - paragraph [ref=f2e113]: "Weighted components produce a brain-rot score from 0 to 100 and pick one archetype. Deterministic: the same library always produces the same verdict."
+            - listitem [ref=f2e114]:
+              - generic [ref=f2e115]: "04"
+              - generic [ref=f2e116]:
+                - heading "Then somebody writes it up" [level=3] [ref=f2e117]
+                - paragraph [ref=f2e118]: A language model drafts the prose from the evidence list — or a deterministic writer does it, when no model is configured. Every line cites its evidence id.
+          - generic [ref=f2e119]:
+            - heading "What we promise" [level=3] [ref=f2e120]
+            - list [ref=f2e121]:
+              - listitem [ref=f2e122]: Every factual line and red flag cites an evidence id that was computed from your library. Citations that do not exist are rejected and the line is dropped.
+              - listitem [ref=f2e123]: YouTube does not expose viewing history or time spent. RoastTube never claims what you watched, finished, or how long anything took — only what you collected.
+              - listitem [ref=f2e124]: No clinical framing, no jokes about who you are. The target is always the shelf.
+              - listitem [ref=f2e125]: The score and the archetype are computed on the server. The writing engine cannot change them, and the app runs fine with no API key at all.
+    - contentinfo [ref=f2e126]:
+      - generic [ref=f2e127]:
+        - paragraph [ref=f2e128]: RoastTube · printed for the web · no issue, no refunds
+        - paragraph [ref=f2e129]: No YouTube account is connected, and no data leaves this machine except the evidence summary sent to the writing model when a key is configured.
+  - alert [ref=f2e130]

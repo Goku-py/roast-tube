@@ -1,0 +1,88 @@
+- generic [active] [ref=e1]:
+  - link "Skip to content" [ref=e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - paragraph [ref=e5]: RoastTube
+      - generic [ref=e6]:
+        - link "Method" [ref=e7] [cursor=pointer]:
+          - /url: "#method"
+        - link "Demo" [ref=e8] [cursor=pointer]:
+          - /url: "#demo"
+        - generic [ref=e9]: Synthetic data only
+    - main [ref=e10]:
+      - generic [ref=e11]:
+        - paragraph [ref=e12]: Case file · self-reported shelf
+        - heading [level=1] [ref=e13]:
+          - text: Your YouTube library, put
+          - emphasis [ref=e14]: on file
+          - text: .
+        - paragraph [ref=e15]: RoastTube reads what you liked, saved and subscribed to — never what you watched — and writes up the pattern. The verdict is deterministic; the prose is a bonus. Everything it claims, it can point at.
+        - generic [ref=e16]:
+          - link "Roast my YouTube" [ref=e17] [cursor=pointer]:
+            - /url: "#demo"
+          - link "Open a sample report" [ref=e18] [cursor=pointer]:
+            - /url: /report/productivity-procrastinator
+        - paragraph [ref=e19]: This build ships no account connection. The demo runs on invented libraries so the machinery can be judged before any permission is asked for.
+      - generic [ref=e20]:
+        - heading "Run the demo" [level=2] [ref=e22]
+        - generic [ref=e25]:
+          - group "Pick a sample library" [ref=e26]:
+            - generic [ref=e28]:
+              - generic [ref=e29] [cursor=pointer]:
+                - generic [ref=e30]:
+                  - radio "The Productivity Procrastinator Saved tutorials, subscribed learning channels, and likes that never follow through." [checked] [ref=e31]
+                  - generic [ref=e32]: The Productivity Procrastinator
+                - generic [ref=e33]: Saved tutorials, subscribed learning channels, and likes that never follow through.
+              - generic [ref=e34] [cursor=pointer]:
+                - generic [ref=e35]:
+                  - radio "The Ranked-Game Menace One category, one channel, and a suspicious amount of late-night queuing." [ref=e36]
+                  - generic [ref=e37]: The Ranked-Game Menace
+                - generic [ref=e38]: One category, one channel, and a suspicious amount of late-night queuing.
+              - generic [ref=e39] [cursor=pointer]:
+                - generic [ref=e40]:
+                  - radio "The Thin Library Too little data to label anyone — included to show the honest version of that." [ref=e41]
+                  - generic [ref=e42]: The Thin Library
+                - generic [ref=e43]: Too little data to label anyone — included to show the honest version of that.
+              - generic [ref=e44] [cursor=pointer]:
+                - generic [ref=e45]:
+                  - radio "The Hype Cycle Hostage Subscriptions arrive in bursts and the likes all point at this month." [ref=e46]
+                  - generic [ref=e47]: The Hype Cycle Hostage
+                - generic [ref=e48]: Subscriptions arrive in bursts and the likes all point at this month.
+              - generic [ref=e49] [cursor=pointer]:
+                - generic [ref=e50]:
+                  - radio "The Empty Library A connected account with nothing in it yet. The report says so instead of inventing a personality." [ref=e51]
+                  - generic [ref=e52]: The Empty Library
+                - generic [ref=e53]: A connected account with nothing in it yet. The report says so instead of inventing a personality.
+          - generic [ref=e54]:
+            - button "Roast my YouTube" [ref=e55]
+            - paragraph [ref=e56]: No account needed. Every sample is synthetic and labelled as such.
+      - generic [ref=e57]:
+        - heading "How it works" [level=2] [ref=e59]
+        - list [ref=e61]:
+          - listitem [ref=e62]:
+            - paragraph [ref=e63]: "01"
+            - heading "Your collections, counted" [level=3] [ref=e64]
+            - paragraph [ref=e65]: Liked videos, saved playlists, subscriptions and the video metadata behind them. Counts and shares, computed by our own code.
+          - listitem [ref=e66]:
+            - paragraph [ref=e67]: "02"
+            - heading "Signals, not guesses" [level=3] [ref=e68]
+            - paragraph [ref=e69]: Category mix, title vocabulary, the hours you like things, short-form share, subscription velocity, how far back the shelf goes.
+          - listitem [ref=e70]:
+            - paragraph [ref=e71]: "03"
+            - heading "A score and a label" [level=3] [ref=e72]
+            - paragraph [ref=e73]: "Weighted components produce a brain-rot score from 0 to 100 and pick one archetype. Deterministic: the same library always produces the same verdict."
+          - listitem [ref=e74]:
+            - paragraph [ref=e75]: "04"
+            - heading "Then somebody writes it up" [level=3] [ref=e76]
+            - paragraph [ref=e77]: A language model drafts the prose from the evidence list — or a deterministic writer does it, when no model is configured. Every line cites its evidence id.
+        - generic [ref=e78]:
+          - heading "What we promise" [level=3] [ref=e79]
+          - list [ref=e80]:
+            - listitem [ref=e81]: Every factual line and red flag cites an evidence id that was computed from your library. Citations that do not exist are rejected and the line is dropped.
+            - listitem [ref=e82]: YouTube does not expose viewing history or time spent. RoastTube never claims what you watched, finished, or how long anything took — only what you collected.
+            - listitem [ref=e83]: No clinical framing, no jokes about who you are. The target is always the shelf.
+            - listitem [ref=e84]: The score and the archetype are computed on the server. The writing engine cannot change them, and the app runs fine with no API key at all.
+    - contentinfo [ref=e85]:
+      - paragraph [ref=e86]: RoastTube · phase 3 demo · no YouTube account is connected, no data leaves this machine except the evidence summary sent to the writing model when a key is configured.
+  - button "Open Next.js Dev Tools" [ref=e92] [cursor=pointer]
