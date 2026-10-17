@@ -28,7 +28,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <html lang="en" className={dmSans.variable}>
+    // Next 16 stopped overriding a global `scroll-behavior: smooth` during route transitions unless
+    // asked to by this attribute; without it, navigating animates the scroll instead of snapping to
+    // the top, while the in-page anchors on the landing page keep their smooth scrolling either way.
+    <html lang="en" data-scroll-behavior="smooth" className={dmSans.variable}>
       <body className="min-h-screen">
         <a
           href="#main"
