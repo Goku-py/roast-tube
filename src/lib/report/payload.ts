@@ -32,7 +32,8 @@ export interface DemoLabel {
   fixture: string;
   label: string;
   blurb: string;
-  provenance: 'synthetic';
+  /** `synthetic` for a fixture, `live` for the visitor's own library. The UI wording follows it. */
+  provenance: 'synthetic' | 'live';
   note: string;
 }
 

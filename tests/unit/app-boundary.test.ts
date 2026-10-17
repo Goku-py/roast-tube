@@ -95,6 +95,7 @@ const ROUTE_FILE = 'app/api/analyze/route.ts';
 describe('the application layer is laid out as expected', () => {
   it('keeps every page, route and component in the expected place', () => {
     expect(APP_AND_COMPONENTS.map((file) => file.path).sort()).toEqual([
+      'app/api/analyze/library/route.ts',
       'app/api/analyze/route.ts',
       'app/api/auth/google/callback/route.ts',
       'app/api/auth/google/route.ts',
@@ -102,6 +103,7 @@ describe('the application layer is laid out as expected', () => {
       'app/layout.tsx',
       'app/page.tsx',
       'app/report/[fixture]/page.tsx',
+      'app/report/live/page.tsx',
       'components/demo-action.tsx',
       'components/report/evidence-panel.tsx',
       'components/report/report-dashboard.tsx',

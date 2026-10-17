@@ -115,8 +115,10 @@ export function SourcesPanel({
 
       <div className="mt-8 border-t border-rule pt-4 text-meta text-muted">
         <p>
-          Demo library <span className="text-ink-2">{demo.label}</span> ({demo.fixture}) ·{' '}
-          {demo.provenance} data · generated {generatedAt}
+          {demo.provenance === 'live' ? 'Live account' : 'Demo library'}{' '}
+          <span className="text-ink-2">{demo.label}</span>
+          {demo.provenance === 'synthetic' ? ` (${demo.fixture})` : ''} · {demo.provenance} data ·
+          generated {generatedAt}
         </p>
         <p className="mt-2">{demo.note}</p>
       </div>

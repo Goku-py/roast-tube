@@ -35,7 +35,9 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
     <article>
       {/* Cover masthead. */}
       <div className="reveal flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 rounded-2xl bg-white p-6 shadow-lg">
-        <p className="eyebrow text-vermilion-ink">Demo · synthetic data</p>
+        <p className="eyebrow text-vermilion-ink">
+          {demo.provenance === 'live' ? 'Live account · your own library' : 'Demo · synthetic data'}
+        </p>
         <p className="eyebrow">
           {roast.source === 'template' ? 'written deterministically, no model' : `written by ${roast.model}`}
           {roast.droppedLines > 0 && (

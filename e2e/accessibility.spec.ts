@@ -2,17 +2,21 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 /**
- * An automated accessibility floor for the four surfaces a visitor can actually reach.
+ * An automated accessibility floor for the five surfaces a visitor can actually reach.
  *
  * Axe checks the mechanical categories — contrast, accessible names, landmarks, heading order,
  * form labels. It cannot judge whether the roast is funny or the composition is good, so a pass
  * here means "nothing broken", not "well designed".
+ *
+ * `/report/live` is reachable without an account: its signed-out state is what a browser with no
+ * session sees, and it is the only state of that page a test can reach.
  */
 const SURFACES = [
   '/',
   '/report/productivity-procrastinator',
   '/report/sparse',
   '/report/empty-library',
+  '/report/live',
 ];
 
 for (const path of SURFACES) {
