@@ -21,7 +21,7 @@ export function SourcesPanel({
 
   return (
     <section
-      className="reveal mt-12 border-t-2 border-ink pt-7"
+      className="reveal mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
       style={{ animationDelay: '340ms' }}
       aria-labelledby="sources-heading"
     >
@@ -29,7 +29,7 @@ export function SourcesPanel({
         05 — Sources and limitations
       </h2>
 
-      <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
+      <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
           { term: 'Liked videos', value: counts.likedVideos },
           { term: 'Subscriptions', value: counts.subscriptions },
@@ -40,22 +40,24 @@ export function SourcesPanel({
           { term: 'Total items', value: counts.total },
           { term: 'Time zone', value: timeZone },
         ].map((stat) => (
-          <div key={stat.term} className="border-l border-rule pl-3">
+          <div key={stat.term} className="min-w-0 rounded-xl bg-paper-2 p-4">
             <dt className="eyebrow">{stat.term}</dt>
-            <dd className="mt-1.5 font-cover text-2xl tabular-nums text-ink">{stat.value}</dd>
+            <dd className="mt-1.5 break-words text-2xl font-semibold tabular-nums text-ink">
+              {stat.value}
+            </dd>
           </div>
         ))}
       </dl>
 
       {sources.length > 0 && (
-        <details className="mt-9 border-t border-rule pt-4">
-          <summary className="eyebrow transition-colors hover:text-vermilion">
+        <details className="mt-8 border-t border-rule pt-4">
+          <summary className="eyebrow transition-colors hover:text-vermilion-ink">
             Where the data came from ({sources.length})
           </summary>
           <table className="mt-4 w-full max-w-2xl border-collapse text-left text-meta">
             <caption className="sr-only">Where the data came from</caption>
             <thead>
-              <tr className="border-b border-ink">
+              <tr className="border-b border-rule">
                 <th scope="col" className="eyebrow py-2 font-normal">
                   Collection
                 </th>
@@ -82,8 +84,8 @@ export function SourcesPanel({
         </details>
       )}
 
-      <div className="mt-9 border-l-2 border-vermilion pl-5">
-        <h3 className="font-cover text-title uppercase">What this report cannot say</h3>
+      <div className="mt-8 rounded-2xl bg-tint p-6">
+        <h3 className="text-title font-bold text-ink">What this report cannot say</h3>
         <ul className="mt-4 max-w-3xl space-y-3 text-meta leading-relaxed text-ink-2">
           <li>
             YouTube does not expose viewing history or time spent to any app. This report is built from
@@ -105,7 +107,7 @@ export function SourcesPanel({
         </ul>
       </div>
 
-      <div className="mt-9 border-t border-rule pt-4 text-meta text-muted">
+      <div className="mt-8 border-t border-rule pt-4 text-meta text-muted">
         <p>
           Demo library <span className="text-ink-2">{demo.label}</span> ({demo.fixture}) ·{' '}
           {demo.provenance} data · generated {generatedAt}

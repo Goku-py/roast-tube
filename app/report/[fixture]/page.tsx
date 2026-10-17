@@ -33,11 +33,11 @@ export default async function ReportPage({ params }: PageProps): Promise<React.R
   return (
     <div className="min-h-screen">
       {/* Masthead, matching the landing page so a shared link still reads as this publication. */}
-      <header className="border-b-2 border-ink">
-        <div className="mx-auto flex max-w-[80rem] flex-wrap items-end justify-between gap-x-8 gap-y-3 px-5 pb-3 pt-5 sm:px-8">
+      <header className="border-b border-rule bg-white">
+        <div className="mx-auto flex max-w-[80rem] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4 sm:px-8">
           <Link
             href="/"
-            className="font-cover text-3xl uppercase leading-none tracking-tight transition-colors hover:text-vermilion sm:text-[2.6rem]"
+            className="text-3xl font-bold leading-none tracking-tight text-ink transition-colors hover:text-vermilion-ink"
           >
             Roast<span className="text-vermilion">Tube</span>
           </Link>
@@ -52,32 +52,31 @@ export default async function ReportPage({ params }: PageProps): Promise<React.R
         <div className="mx-auto max-w-[80rem] px-5 py-9 sm:px-8 sm:py-12">
           <ReportDashboard payload={payload} />
 
-          <section
-            className="reveal mt-16 border-t-2 border-ink pt-7"
-            style={{ animationDelay: '380ms' }}
-          >
+          <section className="reveal mt-16" style={{ animationDelay: '380ms' }}>
             <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-              <h2 className="font-cover text-headline uppercase">Next in the issue</h2>
+              <h2 className="text-headline font-bold text-ink">Next in the issue</h2>
               <Link
                 href="/#demo"
-                className="eyebrow underline decoration-rule underline-offset-4 transition-colors hover:text-vermilion"
+                className="eyebrow underline decoration-rule underline-offset-4 transition-colors hover:text-vermilion-ink"
               >
                 Run the roast yourself
               </Link>
             </div>
 
-            <ul className="mt-7 grid gap-x-12 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {DEMO_FIXTURES.map((option) => (
                 <li key={option.key}>
                   <Link
                     href={`/report/${option.key}`}
                     aria-current={option.key === demo.key ? 'page' : undefined}
-                    className={`block border-t-2 pt-3 transition-colors hover:border-vermilion ${
-                      option.key === demo.key ? 'border-vermilion' : 'border-ink'
+                    className={`card-hover block h-full rounded-2xl bg-white p-6 shadow-lg ${
+                      option.key === demo.key ? 'ring-2 ring-vermilion' : ''
                     }`}
                   >
-                    <span className="font-cover text-title uppercase leading-none">{option.label}</span>
-                    <span className="mt-2 block max-w-prose text-meta leading-relaxed text-ink-2">
+                    <span className="text-title font-semibold leading-tight text-ink">
+                      {option.label}
+                    </span>
+                    <span className="mt-2 block max-w-prose text-meta leading-relaxed text-muted">
                       {option.blurb}
                     </span>
                   </Link>

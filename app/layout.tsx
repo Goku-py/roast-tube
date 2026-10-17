@@ -1,33 +1,18 @@
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, IBM_Plex_Mono, Instrument_Serif } from 'next/font/google';
+import { DM_Sans } from 'next/font/google';
 import './globals.css';
 
-/*
- * Three voices, loaded as variable fonts and self-hosted by Next, so the browser makes no request to
- * Google and the production build stays free of external runtime dependencies.
+/**
+ * One voice.
  *
- *  - Instrument Serif: the sentence voice. Headlines and the roast itself.
- *  - Bricolage Grotesque: the interface voice. Body copy, buttons, card titles.
- *  - IBM Plex Mono: the data voice. Ids, counts and provenance only.
+ * DM Sans carries the interface, the headings and the roast. It is loaded through `next/font` so
+ * Next self-hosts it and the browser makes no request to Google — the e2e suite asserts that
+ * nothing leaves the origin, and a `<link>` to fonts.googleapis.com would break that.
  */
-const plexMono = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-plex-mono',
-  display: 'swap',
-});
 
-const instrumentSerif = Instrument_Serif({
+const dmSans = DM_Sans({
   subsets: ['latin'],
-  weight: '400',
-  style: ['normal', 'italic'],
-  variable: '--font-instrument-serif',
-  display: 'swap',
-});
-
-const bricolage = Bricolage_Grotesque({
-  subsets: ['latin'],
-  variable: '--font-bricolage',
+  variable: '--font-dm-sans',
   display: 'swap',
 });
 
@@ -37,16 +22,17 @@ export const metadata: Metadata = {
     'A deterministic read of what you liked, saved and subscribed to, written up as a case file. Every claim cites its evidence.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.ReactElement {
   return (
-    <html
-      lang="en"
-      className={`${plexMono.variable} ${instrumentSerif.variable} ${bricolage.variable}`}
-    >
+    <html lang="en" className={dmSans.variable}>
       <body className="min-h-screen">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:border focus:border-vermilion focus:bg-ink focus:px-4 focus:py-2 focus:text-xs focus:tracking-widest focus:uppercase focus:text-paper"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:border focus:border-vermilion focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper"
         >
           Skip to content
         </a>

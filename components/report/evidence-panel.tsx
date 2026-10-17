@@ -15,7 +15,7 @@ export function EvidencePanel({
 }): React.ReactElement {
   return (
     <section
-      className="reveal mt-12 border-t-2 border-ink pt-7"
+      className="reveal mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
       style={{ animationDelay: '300ms' }}
       aria-labelledby="evidence-heading"
     >
@@ -30,7 +30,7 @@ export function EvidencePanel({
         produced by the analysis layer, not by the roast engine.
       </p>
 
-      <ul className="mt-7 grid gap-x-12 sm:grid-cols-2">
+      <ul className="mt-6 grid gap-x-12 sm:grid-cols-2">
         {evidence.map((record) => (
           <li
             key={record.id}
@@ -46,8 +46,8 @@ export function EvidencePanel({
       </ul>
 
       {categories.length > 0 && (
-        <details className="mt-9 border-t border-rule pt-4">
-          <summary className="eyebrow transition-colors hover:text-vermilion">
+        <details className="mt-8 border-t border-rule pt-4">
+          <summary className="eyebrow transition-colors hover:text-vermilion-ink">
             Category mix ({categories.length})
           </summary>
           <ul className="mt-4 grid max-w-3xl gap-x-12 sm:grid-cols-2">
@@ -68,7 +68,7 @@ export function EvidencePanel({
 
       {keywords.length > 0 && (
         <details className="mt-4 border-t border-rule pt-4">
-          <summary className="eyebrow transition-colors hover:text-vermilion">
+          <summary className="eyebrow transition-colors hover:text-vermilion-ink">
             Title vocabulary ({keywords.length})
           </summary>
           <p className="mt-3 max-w-2xl text-meta text-muted">
@@ -79,7 +79,7 @@ export function EvidencePanel({
             {keywords.map((bucket) => (
               <li
                 key={bucket.label}
-                className="border border-rule bg-paper-2 px-3 py-1.5 text-meta text-ink"
+                className="rounded-full border border-rule bg-paper-2 px-3 py-1 text-meta text-ink"
               >
                 {bucket.label}
                 <span className="num ml-2 text-muted">

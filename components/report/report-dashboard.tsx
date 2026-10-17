@@ -11,8 +11,8 @@ import { SourcesPanel } from './sources-panel';
  * analysis. Nothing here uses innerHTML, and no client-side data fetching happens in this component,
  * so it renders identically from a server page or inside the client demo action.
  *
- * Laid out like the cover of a print issue: a masthead strip, the deck, the score as a broadside
- * figure, then the personality name set as the display line.
+ * Laid out as a stack of white cards on the light canvas: a masthead strip, the deck, the score in its
+ * own panel, then one card per numbered section.
  */
 
 function Citations({ ids }: { ids: readonly string[] }): React.ReactElement {
@@ -34,7 +34,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
   return (
     <article>
       {/* Cover masthead. */}
-      <div className="reveal flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-rule pb-3">
+      <div className="reveal flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 rounded-2xl bg-white p-6 shadow-lg">
         <p className="eyebrow text-vermilion-ink">Demo · synthetic data</p>
         <p className="eyebrow">
           {roast.source === 'template' ? 'written deterministically, no model' : `written by ${roast.model}`}
@@ -47,31 +47,32 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
       <p className="eyebrow mt-8">Case file · {demo.fixture}</p>
 
       {/* The deck: the report's own verdict sentence, set as a piece of writing. */}
-      <h1 className="mt-4 max-w-4xl font-display text-headline italic">{roast.headline.text}</h1>
+      <h1 className="mt-4 max-w-4xl text-headline font-bold text-ink">{roast.headline.text}</h1>
       <Citations ids={roast.headline.evidenceIds} />
 
-      {/* 01 — the score, as a broadside figure rather than a card. */}
-      <div className="mt-10">
+      {/* 01 — the score, in its own panel. */}
+      <div className="mt-8">
         <ScoreGauge score={payload.score} confidence={confidence} components={payload.scoreComponents} />
       </div>
 
       {/* 02 — the personality, given the largest type on the page. */}
-      <section className="relative mt-12 border-t-2 border-ink pt-7" aria-labelledby="archetype-heading">
+      <section
+        className="relative mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
+        aria-labelledby="archetype-heading"
+      >
         <h2 id="archetype-heading" className="section-label">
           02 — Archetype
         </h2>
 
         {/* The publication's insignia, pressed beside the verdict. Decorative; the section is
             already named by its heading. */}
-        <span className="stamp stamp-sm absolute right-0 top-5 hidden sm:inline-flex" aria-hidden="true">
+        <span className="stamp stamp-sm absolute right-8 top-8 hidden sm:inline-flex" aria-hidden="true">
           Verdict
         </span>
 
-        <p className="mt-4 font-cover text-cover uppercase">{archetype.label}</p>
+        <p className="mt-4 text-cover font-bold text-ink">{archetype.label}</p>
 
-        <p className="mt-7 max-w-prose font-display text-title italic text-ink-2">
-          {roast.archetypeLine.text}
-        </p>
+        <p className="mt-7 max-w-prose text-title text-ink-2">{roast.archetypeLine.text}</p>
         <Citations ids={roast.archetypeLine.evidenceIds} />
 
         <p className="eyebrow mt-6 normal-case tracking-normal">
@@ -81,7 +82,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
 
         {archetypeRunnersUp.length > 0 ? (
           <details className="mt-5 border-t border-rule pt-3">
-            <summary className="eyebrow transition-colors hover:text-vermilion">
+            <summary className="eyebrow transition-colors hover:text-vermilion-ink">
               Runners-up ({archetypeRunnersUp.length})
             </summary>
             <ul className="mt-3 max-w-lg">
@@ -104,7 +105,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
 
         {notes.length > 0 && (
           <details className="mt-3 border-t border-rule pt-3">
-            <summary className="eyebrow transition-colors hover:text-vermilion">
+            <summary className="eyebrow transition-colors hover:text-vermilion-ink">
               Generation notes ({notes.length})
             </summary>
             <ul className="mt-3 max-w-prose space-y-2 text-meta leading-relaxed text-muted">
@@ -117,7 +118,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
       </section>
 
       {thin && (
-        <section className="reveal mt-10 border-2 border-vermilion px-5 py-6 sm:px-7" role="status">
+        <section className="reveal mt-8 rounded-2xl border border-vermilion bg-tint p-6 sm:p-8" role="status">
           <h2 className="eyebrow text-vermilion-ink">Not much to go on</h2>
           <p className="mt-3 max-w-3xl text-lede text-ink-2">
             {counts.total === 0
@@ -129,7 +130,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
 
       {/* 03 — the roast itself. */}
       <section
-        className="reveal mt-12 border-t-2 border-ink pt-7"
+        className="reveal mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
         style={{ animationDelay: '160ms' }}
         aria-labelledby="roast-heading"
       >
@@ -137,9 +138,9 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
           03 — The roast
         </h2>
 
-        <ol className="mt-6 max-w-3xl">
+        <ol className="mt-2 max-w-3xl">
           {roast.roastLines.map((line) => (
-            <li key={line.text} className="border-b border-rule py-5">
+            <li key={line.text} className="border-b border-rule py-5 last:border-b-0">
               <p className="prose-roast">{line.text}</p>
               <Citations ids={line.evidenceIds} />
             </li>
@@ -147,7 +148,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
         </ol>
 
         {roast.habitNotes.length > 0 && (
-          <div className="mt-10">
+          <div className="mt-8 border-t border-rule pt-6">
             <h3 className="eyebrow">Side notes</h3>
             <ul className="mt-4 grid gap-x-12 lg:grid-cols-2">
               {roast.habitNotes.map((note) => (
@@ -163,7 +164,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
 
       {redFlags.length > 0 && (
         <section
-          className="reveal mt-12 border-t-2 border-ink pt-7"
+          className="reveal mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
           style={{ animationDelay: '220ms' }}
           aria-labelledby="flags-heading"
         >
@@ -171,7 +172,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
             Flagged · {redFlags.length}
           </h2>
 
-          <ul className="mt-2 grid gap-x-12 lg:grid-cols-2">
+          <ul className="mt-4 grid gap-x-12 lg:grid-cols-2">
             {redFlags.map((flag) => (
               <li key={flag.id} className="flag">
                 <p className="font-display text-title">{flag.title}</p>

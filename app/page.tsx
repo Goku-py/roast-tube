@@ -1,421 +1,616 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { DemoAction } from '@/components/demo-action';
+import { readAuthConfig } from '@/lib/auth/config';
+import { SESSION_COOKIE_NAME, isSessionExpired, openSession } from '@/lib/auth/session';
 import { DEFAULT_DEMO_KEY, DEMO_FIXTURES } from '@/lib/report/demo';
 
 /**
- * The landing page: the cover and running order of a satirical culture magazine whose regular
- * subject is your YouTube account.
+ * The landing page.
  *
- * A server component: it hands the client only the demo *labels*, never a fixture, and the report
- * itself is only ever built behind the API route or the report page.
- *
- * The scroll story is five deliberately different movements — a cover, a ruled shelf index, a
- * verdict scale, a press-matter band and the decision screen — so no two sections share a
- * composition. Sample values are labelled illustrative wherever they appear.
+ * A product page rather than a broadsheet: white cards on a light canvas, one accent, and the
+ * sample-library picker as the primary action. The claims are the product, so every one of them
+ * still says what RoastTube does and does not know — the sample numbers are labelled invented, the
+ * unbuilt door is labelled unbuilt, and nothing pretends to have read a real account.
  */
+
+const NAV = [
+  { href: '#shelf', label: 'The shelf' },
+  { href: '#verdict', label: 'The verdict' },
+  { href: '#decision', label: 'The decision' },
+] as const;
+
+const TRUST = [
+  {
+    title: 'Every line cites its working',
+    body: 'Each factual claim and red flag carries an evidence id computed from your own library. A citation that does not exist is rejected rather than printed.',
+  },
+  {
+    title: 'It never claims what it cannot see',
+    body: 'YouTube does not expose viewing history or time spent. RoastTube only ever talks about what you collected — never what you watched or finished.',
+  },
+  {
+    title: 'The score is not the writer’s opinion',
+    body: 'The score and the archetype are computed on the server before anything is written, and the writing engine cannot change them. The app runs with no API key at all.',
+  },
+] as const;
+
+const SIGNALS = [
+  { name: 'Category mix', note: 'How lopsided the shelf is across topics.' },
+  { name: 'Title vocabulary', note: 'The words your saved titles actually repeat.' },
+  { name: 'The hours', note: 'Durations of the videos you kept, totalled and ranked.' },
+  { name: 'Short-form share', note: 'How much of the library is under a minute.' },
+  { name: 'Subscription velocity', note: 'Channels picked up in bursts rather than gradually.' },
+  { name: 'Recency', note: 'How much of the shelf arrived in the last year.' },
+] as const;
 
 const STEPS = [
+  { n: '01', title: 'Your collections, counted', body: 'Likes, saved videos, playlists and subscriptions are read once and counted.' },
+  { n: '02', title: 'Signals, not guesses', body: 'Six signals are computed from those counts. Nothing is inferred from a vibe.' },
+  { n: '03', title: 'A score and a label', body: 'The signals are reduced to a score from 0 to 100 and one archetype.' },
+  { n: '04', title: 'Then somebody writes it up', body: 'The writing cites the computed evidence. It cannot invent a number or move the score.' },
+] as const;
+
+const CONTENTS = [
+  { n: '01', title: 'Verdict and score', body: 'The number, the band it falls in, and the archetype you were assigned.' },
+  { n: '02', title: 'The roast, cited line by line', body: 'Prose with an evidence id attached to every assertion it makes.' },
+  { n: '03', title: 'Evidence, sources and limits', body: 'The raw evidence, where each item came from, and what the report cannot say.' },
+] as const;
+
+const FAQ = [
   {
-    index: '01',
-    title: 'Your collections, counted',
-    body: 'Liked videos, saved playlists, subscriptions and the video metadata behind them. Counts and shares, computed by our own code.',
+    q: 'Is this reading my real YouTube account?',
+    a: 'No. This build connects to nothing. Every library you can pick is invented in advance, carries a synthetic label, and the report says so on its face. Nothing in this page talks to Google.',
   },
   {
-    index: '02',
-    title: 'Signals, not guesses',
-    body: 'Category mix, title vocabulary, the hours you like things, short-form share, subscription velocity, how far back the shelf goes.',
+    q: 'Then what is the score actually made of?',
+    a: 'Counts of what you collected: liked videos, saved videos, playlists and subscriptions. That is the whole input. YouTube publishes no viewing history or watch time, so no part of the score pretends to know those.',
   },
   {
-    index: '03',
-    title: 'A score and a label',
-    body: 'Weighted components produce a brain-rot score from 0 to 100 and pick one archetype. Deterministic: the same library always produces the same verdict.',
+    q: 'Why does the roast cite things?',
+    a: 'Because a roast that invents a number is just a liar with a thesaurus. Every factual line points at evidence that was computed from the library first. If the evidence is not there, the line is not written.',
   },
   {
-    index: '04',
-    title: 'Then somebody writes it up',
-    body: 'A language model drafts the prose from the evidence list — or a deterministic writer does it, when no model is configured. Every line cites its evidence id.',
+    q: 'What happens when the real door opens?',
+    a: 'The Connect door below stays shut until the Google Cloud project behind it clears review. It is marked "not installed" rather than dressed up as a button that does something, because it does nothing yet.',
   },
-];
+] as const;
 
 const PROMISES = [
-  'Every factual line and red flag cites an evidence id that was computed from your library. Citations that do not exist are rejected and the line is dropped.',
-  'YouTube does not expose viewing history or time spent. RoastTube never claims what you watched, finished, or how long anything took — only what you collected.',
-  'No clinical framing, no jokes about who you are. The target is always the shelf.',
-  'The score and the archetype are computed on the server. The writing engine cannot change them, and the app runs fine with no API key at all.',
-];
+  'No clinical framing. The target is always the shelf, never the person.',
+  'Citations that do not exist are rejected before anything renders.',
+  'Synthetic libraries are labelled as synthetic everywhere they appear.',
+] as const;
 
-/** The six signals the analysis layer actually computes — the real categories, not marketing. */
-const SIGNALS = [
-  { label: 'Category mix', note: 'What you like against what you follow, per YouTube category.' },
-  { label: 'Title vocabulary', note: 'The words that recur in the titles you saved.' },
-  { label: 'The hours', note: 'When your likes land — including the late-night pattern.' },
-  { label: 'Short-form share', note: 'How much of the shelf runs under four minutes.' },
-  { label: 'Subscription velocity', note: 'Channels joined per month, and whether it is accelerating.' },
-  { label: 'Recency', note: 'How far back the shelf goes before it stops.' },
-];
-
-/**
- * The specimen. Deliberately not a real report and not the fixture the demo opens with: it is
- * invented, labelled as invented, and never dressed up as a measurement of the visitor.
- */
 const SPECIMEN = {
   band: 'Severe',
   score: 68,
   archetype: 'The Hype Cycle Hostage',
-  line: 'The playlist says “Learn Guitar”. The likes say “Guitar Shop Reviews”. The gap is the story.',
+  line: 'The playlist says "Learn Guitar". The likes say "Guitar Shop Reviews". The gap is the story.',
 };
 
-/** The running order of a real report — the same sections the report page prints. */
-const CONTENTS = [
-  '01 · Verdict and score',
-  '02 · The roast, cited line by line',
-  '03 · Evidence, sources and limits',
-];
-
-/** One exhibit row for the evidence spread — labelled illustrative, so it cannot read as real. */
 const EXHIBIT = {
   id: '[sample:category]',
   label: 'Gaming',
   detail: '9 of 24 liked videos · 38% of the shelf',
 };
 
-export default function HomePage(): React.ReactElement {
+const SCALE = [
+  { range: '0–33', band: 'Mild' },
+  { range: '34–66', band: 'Notable' },
+  { range: '67–100', band: 'Severe' },
+] as const;
+
+/** What the callback sends back when a sign-in attempt does not land. */
+const AUTH_NOTICES: Record<string, string> = {
+  'reconnect-required':
+    'Your Google connection expired or was revoked. Connect again to carry on.',
+  denied: 'You closed the Google permission screen, so nothing was connected.',
+  'temporarily-unavailable':
+    'Google could not be reached, so nothing was connected. Try again in a moment.',
+};
+
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function HomePage({ searchParams }: PageProps): Promise<React.ReactElement> {
   const demos = DEMO_FIXTURES.map((fixture) => ({
     key: fixture.key,
     label: fixture.label,
     blurb: fixture.blurb,
   }));
 
+  // The one place the page asks what this deployment can actually do, so the door below can never
+  // advertise a connection that is not wired.
+  const authConfig = readAuthConfig();
+  const sessionCookie = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const session =
+    authConfig !== null && sessionCookie !== undefined
+      ? openSession(sessionCookie, authConfig.secret)
+      : null;
+  // A held refresh token outlives the hour-long access token, so the grant is still good even once
+  // the access token has expired.
+  const connected = session !== null && (session.refreshToken !== null || !isSessionExpired(session));
+
+  const { auth } = await searchParams;
+  const authNotice = typeof auth === 'string' ? (AUTH_NOTICES[auth] ?? null) : null;
+
   return (
     <div className="min-h-screen">
-      {/* Masthead. Static, not sticky: this is a publication, not a toolbar. */}
-      <header className="border-b-2 border-ink">
-        <div className="mx-auto flex max-w-[80rem] flex-wrap items-end justify-between gap-x-8 gap-y-3 px-5 pb-3 pt-5 sm:px-8">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-            <Link href="/" className="font-cover text-3xl uppercase leading-none tracking-tight sm:text-[2.6rem]">
+      {/* 01 — The nav. Sticky, so the way into the picker is always on screen. */}
+      <header className="sticky top-0 z-50 border-b border-rule bg-white shadow-sm">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-2">
+            <span aria-hidden="true" className="text-xl">
+              🔥
+            </span>
+            <span className="text-2xl font-bold tracking-tight text-ink">
               Roast<span className="text-vermilion">Tube</span>
-            </Link>
-            <span className="eyebrow">Issue № 001 · synthetic edition</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
-            <span className="eyebrow text-brass">Synthetic data only</span>
-            <nav className="flex gap-5">
-              <a href="#shelf" className="eyebrow transition-colors hover:text-vermilion">
-                The shelf
+            </span>
+          </Link>
+
+          <nav className="hidden items-center gap-8 md:flex" aria-label="Sections">
+            {NAV.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="text-sm font-medium text-muted transition-colors hover:text-ink"
+              >
+                {item.label}
               </a>
-              <a href="#verdict" className="eyebrow transition-colors hover:text-vermilion">
-                The verdict
-              </a>
-              <a href="#decision" className="eyebrow transition-colors hover:text-vermilion">
-                The decision
-              </a>
-            </nav>
-            <a href="#decision" className="btn btn-ghost px-4 py-2 text-meta">
+            ))}
+            <a href="#demo" className="btn btn-primary px-5 py-2 text-sm">
               Get roasted
             </a>
-          </div>
+          </nav>
+
+          {/* Below md the sections collapse into a native disclosure: no client component, and it
+              is keyboard-operable without a line of JavaScript. */}
+          <details className="relative md:hidden">
+            <summary className="list-none rounded-lg border border-rule px-3 py-2 text-sm font-semibold text-ink">
+              Menu
+            </summary>
+            <nav
+              aria-label="Sections"
+              className="absolute right-0 top-12 z-50 w-56 rounded-2xl border border-rule bg-white p-3 shadow-lg"
+            >
+              {NAV.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="block rounded-lg px-3 py-2 text-base font-medium text-muted transition-colors hover:bg-paper-2 hover:text-ink"
+                >
+                  {item.label}
+                </a>
+              ))}
+              <a
+                href="#demo"
+                className="mt-1 block rounded-lg bg-ember px-3 py-2 text-base font-semibold text-white"
+              >
+                Get roasted
+              </a>
+            </nav>
+          </details>
         </div>
       </header>
 
-      <main id="main">
-        <div className="mx-auto max-w-[80rem] px-5 sm:px-8">
-          {/* 01 · The cover. Headline left, specimen collage right. */}
-          <section className="grid items-start gap-x-14 gap-y-12 border-b border-rule pb-14 pt-9 lg:grid-cols-[1.42fr_1fr] lg:pb-20 lg:pt-14">
-            <div className="story-rise">
-              <p className="eyebrow">An unsolicited review of your viewing personality</p>
+      {/* A sign-in that did not land says so, rather than bouncing the visitor back silently. */}
+      {authNotice !== null && (
+        <div role="status" className="border-b border-rule bg-tint">
+          <p className="mx-auto max-w-7xl px-5 py-3 text-sm font-medium text-ink sm:px-6 lg:px-8">
+            {authNotice}
+          </p>
+        </div>
+      )}
 
-              <h1 className="mt-5 font-cover text-hero uppercase">
-                <span className="block">Your YouTube</span>
-                <span className="block">taste is under</span>
-                <span className="block">investigation.</span>
-                <span className="mt-5 block font-display text-headline normal-case italic tracking-normal text-vermilion">
-                  And it is all on file.
-                </span>
+      <main id="main">
+        {/* 02 — The hero. The one place with a full colour band. */}
+        <section className="gradient-bg text-white">
+          <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-6 lg:grid-cols-2 lg:px-8 lg:py-24">
+            <div>
+              <h1 className="text-hero font-bold leading-tight">
+                Your YouTube taste is under investigation. And it is all on file.
               </h1>
 
-              <p className="mt-7 max-w-xl text-lede text-ink-2">
-                RoastTube counts what you liked, saved and subscribed to — never what you watched —
-                and hands down a verdict you can check line by line.
+              <p className="mt-6 flex flex-wrap items-center gap-3">
+                <span className="rounded-full bg-yellow-400 px-4 py-1.5 text-sm font-semibold text-gray-900">
+                  Synthetic data only
+                </span>
+                <span className="text-base text-tint-2">
+                  Sample libraries, labelled as sample libraries.
+                </span>
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <a href="#decision" className="btn btn-primary">
+              <p className="mt-6 max-w-xl text-xl leading-relaxed text-tint-2">
+                RoastTube counts what you liked, saved and subscribed to, turns it into one score and
+                one archetype, and then writes it up as a case file — every line citing the evidence
+                it came from.
+              </p>
+
+              <div className="mt-10 flex flex-col gap-4 sm:flex-row">
+                <a
+                  href="#demo"
+                  className="heat-glow inline-flex items-center justify-center rounded-xl bg-white px-10 py-4 text-lg font-semibold text-ember transition-colors hover:bg-gray-100"
+                >
                   Roast my YouTube
                 </a>
-                <Link href={`/report/${DEFAULT_DEMO_KEY}`} className="btn btn-ghost">
+                <Link
+                  href={`/report/${DEFAULT_DEMO_KEY}`}
+                  className="inline-flex items-center justify-center rounded-xl border-2 border-white px-8 py-4 text-lg font-semibold text-white transition-colors hover:bg-white hover:text-ember"
+                >
                   Open a sample report
                 </Link>
               </div>
 
-              <p className="mt-6 max-w-xl border-t border-rule pt-4 text-meta text-muted">
-                This build connects to nothing. Every library here is invented, so the machinery can
-                be judged before anyone is asked to hand over a Google account.
+              <p className="mt-6 max-w-xl text-sm text-tint-2">
+                This build connects to nothing. Every library here is invented, and the report says so
+                on its face.
               </p>
             </div>
 
-            {/* The specimen, set as a collage: a halftone sheet behind, a paper fragment above, the
-                publication's stamp pressed over the corner. */}
-            <aside className="relative story-drift lg:mt-3">
-              <div
-                className="halftone tilt-r absolute -right-4 -top-5 h-32 w-52 sm:h-40 sm:w-64"
-                aria-hidden="true"
-              />
-
-              {/* The stamp is anchored to the specimen, not the column, so it stays pressed on the
-                  fragment's corner however tall the column grows. */}
-              <div className="relative">
-                <div className="fragment tilt-l relative px-5 py-5 sm:px-7 sm:py-6">
-                  <div className="flex flex-wrap items-baseline justify-between gap-3">
-                    <p className="eyebrow">Specimen</p>
-                    <p className="eyebrow text-vermilion-ink">Not your data</p>
-                  </div>
-
-                  <p className="mt-7 font-display text-title">{SPECIMEN.archetype}</p>
-
-                  <p className="prose-roast mt-4">{SPECIMEN.line}</p>
-
-                  <div className="mt-7 flex items-end justify-between gap-4 border-t border-rule pt-4">
-                    <div>
-                      <p className="eyebrow">Brain-rot</p>
-                      <p className="score-in mt-1 font-cover text-5xl leading-none text-ink sm:text-6xl">
-                        {SPECIMEN.score}
-                      </p>
-                    </div>
-                    <p className="eyebrow text-vermilion-ink">{SPECIMEN.band}</p>
-                  </div>
-
-                  <p className="mt-6 text-meta text-muted">
-                    Sample numbers, not yours. One gets filed for real at the decision.
-                  </p>
+            {/* The specimen: a real report's shape, filled with numbers nobody owns. */}
+            <div className="fragment-white p-8 sm:p-10">
+              <p className="eyebrow">Not your data</p>
+              <div className="mt-4 flex items-start justify-between gap-6">
+                <div>
+                  <p className="text-6xl font-bold leading-none text-ink num">{SPECIMEN.score}</p>
+                  <p className="mt-2 text-sm text-muted">out of 100</p>
                 </div>
-                <p className="stamp absolute -bottom-6 -left-3 sm:-left-6">Exhibit A</p>
+                <span className="stamp">{SPECIMEN.band}</span>
               </div>
 
-              {/* A second paper layer: what a real report contains, so the cover column keeps a
-                  composition instead of trailing off into empty paper on wide screens. */}
-              <div className="fragment tilt-r mt-16 hidden px-5 py-4 lg:block">
-                <p className="eyebrow">Inside every report</p>
-                <ul className="mt-3">
-                  {CONTENTS.map((item) => (
-                    <li
-                      key={item}
-                      className="border-t border-rule py-2 text-meta text-ink-2 first:border-t-0"
-                    >
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </aside>
-          </section>
+              <p className="mt-6 text-xl font-semibold text-ink">{SPECIMEN.archetype}</p>
+              <p className="mt-3 prose-roast">{SPECIMEN.line}</p>
 
-          {/* 02 · The shelf: what the machine actually counts. Statement left, ruled index right. */}
-          <section id="shelf" className="scroll-mt-4 grid gap-x-14 gap-y-8 border-b border-rule py-14 sm:py-16 lg:grid-cols-[1fr_1.25fr]">
-            <div className="story-rise">
-              <p className="eyebrow">Section 02 · the shelf</p>
-              <h2 className="mt-4 max-w-md font-cover text-headline uppercase">
+              <p className="mt-6 border-t border-rule pt-5 text-sm text-muted">
+                Sample numbers, not yours. Nothing on this card was read from an account.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 03 — What the product promises, in three sentences. */}
+        <section className="border-b border-rule bg-white">
+          <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 sm:px-6 md:grid-cols-3 lg:px-8">
+            {TRUST.map((item) => (
+              <div key={item.title}>
+                <p className="font-bold text-ink">{item.title}</p>
+                <p className="mt-2 text-base leading-relaxed text-muted">{item.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 04 — The shelf: the six signals the score is built from. */}
+        <section id="shelf" className="scroll-mt-20 bg-paper-2 py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+            <div className="mb-14 text-center">
+              <p className="eyebrow">What gets read</p>
+              <h2 className="mt-3 text-headline font-bold text-ink">
                 The shelf is the testimony.
               </h2>
-              <p className="pull mt-6 max-w-md text-ink-2">
-                Not a diary, not a chat log — the paper trail of everything you chose to keep.
-              </p>
-              <p className="mt-6 max-w-md text-meta text-muted">
-                Six signals are computed from that paper trail. None of them is a guess about you,
-                and none of them can see anything you merely watched.
+              <p className="mx-auto mt-4 max-w-3xl text-xl text-muted">
+                Six signals, all of them computed from counts of what you collected. Nothing here is
+                inferred from a mood.
               </p>
             </div>
 
-            <ul className="story-rise">
+            <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {SIGNALS.map((signal, index) => (
-                <li
-                  key={signal.label}
-                  className="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4 border-t border-rule py-4 first:border-t-0 lg:grid-cols-[3rem_11rem_1fr]"
-                >
-                  <span className="num pt-0.5 text-sm text-vermilion-ink">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <span className="font-cover text-title uppercase leading-none">{signal.label}</span>
-                  <span className="col-span-2 mt-1.5 max-w-prose text-meta text-ink-2 lg:col-span-1 lg:mt-0">
-                    {signal.note}
-                  </span>
+                <li key={signal.name} className="card-hover rounded-2xl bg-white p-8 shadow-lg">
+                  <span className="feature-icon num">{String(index + 1).padStart(2, '0')}</span>
+                  <h3 className="mt-5 text-xl font-semibold text-ink">{signal.name}</h3>
+                  <p className="mt-2 text-base leading-relaxed text-muted">{signal.note}</p>
                 </li>
               ))}
             </ul>
-          </section>
+          </div>
+        </section>
 
-          {/* 03 · The verdict: the scale the score is read against. */}
-          <section id="verdict" className="scroll-mt-4 grid items-center gap-x-14 gap-y-8 border-b border-rule py-14 sm:py-16 lg:grid-cols-[1.25fr_1fr]">
-            {/* The verdict reads as type first and scale second: an oversized figure the stamp is
-                pressed against, then the ruled band scale it sits in. */}
-            <div className="story-rise order-2 lg:order-1">
-              <div className="flex flex-wrap items-end gap-x-9 gap-y-4">
-                <p className="score-in font-cover text-cover leading-[0.8] tabular-nums">
-                  {SPECIMEN.score}
+        {/* 05 — The verdict: one score, one band, and the four passes that produced it. */}
+        <section id="verdict" className="scroll-mt-20 bg-white py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+            <div className="grid items-start gap-12 lg:grid-cols-2">
+              <div>
+                <p className="eyebrow">The verdict</p>
+                <h2 className="mt-3 text-headline font-bold text-ink">
+                  One number, and it is not a compliment.
+                </h2>
+                <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
+                  The signals reduce to a single score, the score picks a band, and the band picks an
+                  archetype. All of that happens before a sentence is written.
                 </p>
-                <p className="stamp mb-3 sm:mb-6">{SPECIMEN.band}</p>
+
+                <dl className="mt-8">
+                  {SCALE.map((band) => (
+                    <div
+                      key={band.band}
+                      className="flex items-center justify-between gap-6 border-t border-rule py-4"
+                    >
+                      <dt className="text-lg font-semibold text-ink">{band.band}</dt>
+                      <dd className="text-sm text-muted">{band.range}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
 
-              <div className="mt-9 grid grid-cols-3 gap-x-4">
-                <p className="eyebrow border-t-2 border-ink pt-2">0–33 · Mild</p>
-                <p className="eyebrow border-t-2 border-ink pt-2">34–66 · Notable</p>
-                <p className="eyebrow border-t-2 border-vermilion pt-2 text-vermilion-ink">
-                  67–100 · Severe
+              <div className="rounded-2xl bg-paper-2 p-8 sm:p-10">
+                <div className="flex items-baseline gap-3">
+                  <p className="text-cover font-bold leading-none text-ink num">{SPECIMEN.score}</p>
+                  <span className="stamp">{SPECIMEN.band}</span>
+                </div>
+
+                <div className="mt-8 h-3 w-full overflow-hidden rounded-full bg-white">
+                  <div className="meter-fill h-3 rounded-full bg-gradient-to-r from-ember to-red-700" style={{ width: `${SPECIMEN.score}%` }} />
+                </div>
+                <p className="mt-3 text-sm text-muted">
+                  The sample sits at {SPECIMEN.score}, which lands in {SPECIMEN.band}.
                 </p>
+
+                <div className="mt-8 border-t border-rule pt-6">
+                  <p className="eyebrow">Then somebody writes it up</p>
+                  <p className="mt-3 text-base leading-relaxed text-muted">
+                    The writing engine receives the score, the band and the evidence. It cannot change
+                    any of them.
+                  </p>
+                </div>
               </div>
-              <div className="relative mt-3 h-2.5 w-full bg-paper-2">
-                <div className="meter-fill h-full bg-vermilion" style={{ width: '68%' }} />
-              </div>
-              <p className="mt-4 max-w-lg text-meta text-muted">
-                Illustrative: the specimen above lands at 68, in the severe band. A real report fills
-                the same scale with your numbers.
-              </p>
             </div>
 
-            <div className="story-rise order-1 lg:order-2">
-              <p className="eyebrow">Section 03 · the verdict</p>
-              <h2 className="mt-4 font-cover text-headline uppercase">A verdict, not a vibe.</h2>
-              <p className="mt-6 max-w-md text-meta leading-relaxed text-ink-2">
-                Weighted components produce a brain-rot score from 0 to 100, and the signals pick one
-                archetype. It is deterministic — the same library always produces the same verdict —
-                and computed on the server, where the writing engine can argue with it but never
-                change it.
-              </p>
-            </div>
-          </section>
-
-          {/* Press matter: the four passes, as a quiet ruled band rather than another feature block. */}
-          <section className="border-b border-rule py-10 sm:py-12">
-            <p className="eyebrow">Methodology · four passes</p>
-            <ol className="mt-6 grid gap-x-14 lg:grid-cols-2">
+            <ol className="mt-16 grid gap-x-12 gap-y-8 border-t border-rule pt-10 sm:grid-cols-2">
               {STEPS.map((step) => (
-                <li
-                  key={step.index}
-                  className="grid grid-cols-[2.75rem_1fr] gap-x-4 border-t border-rule py-4 sm:grid-cols-[4rem_1fr]"
-                >
-                  <span className="num pt-1 text-sm text-vermilion-ink">{step.index}</span>
+                <li key={step.n} className="flex gap-5">
+                  <span className="text-sm font-bold text-vermilion-ink num">{step.n}</span>
                   <div>
-                    <h3 className="font-cover text-title uppercase">{step.title}</h3>
-                    <p className="mt-1.5 max-w-prose text-meta text-ink-2">{step.body}</p>
+                    <h3 className="text-lg font-semibold text-ink">{step.title}</h3>
+                    <p className="mt-2 text-base leading-relaxed text-muted">{step.body}</p>
                   </div>
                 </li>
               ))}
             </ol>
-          </section>
+          </div>
+        </section>
 
-          {/* 04 · The evidence: how a claim earns its place. */}
-          <section id="evidence" className="scroll-mt-4 border-b border-rule py-14 sm:py-16">
-            <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[1fr_1.12fr] lg:items-start">
-              <div className="story-rise">
-                <p className="eyebrow">Section 04 · the evidence</p>
-                <h2 className="mt-4 max-w-2xl font-cover text-headline uppercase">
-                  Grounded, or withdrawn.
+        {/* 06 — Evidence, and the shape of the report it produces. */}
+        <section id="evidence" className="scroll-mt-20 bg-paper-2 py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+            <div className="grid items-start gap-12 lg:grid-cols-2">
+              <div>
+                <p className="eyebrow">Grounded, or withdrawn</p>
+                <h2 className="mt-3 text-headline font-bold text-ink">
+                  A citation that does not exist never renders.
                 </h2>
-                <p className="mt-6 max-w-2xl text-meta leading-relaxed text-ink-2">
-                  Every line of the roast has to point at a computed record. If the writing invents a
-                  number that no record supports, the line is dropped before the report is shown — the
-                  joke is never worth more than the citation.
+                <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
+                  The report is assembled from evidence records that were computed from your library
+                  first. If a statement cannot point at one, it does not survive to the page.
                 </p>
-                <p className="mt-5 max-w-2xl text-meta leading-relaxed text-muted">
-                  The appendix prints the whole inventory: each record, what computed it, and which
-                  lines quote it.
-                </p>
-              </div>
 
-              {/* The exhibit is a cutout resting on a backing sheet, so the spread carries weight on
-                  wide screens instead of trailing off into empty paper. */}
-              <div className="story-rise relative">
-                <div
-                  className="halftone tilt-r absolute -right-3 -top-6 h-28 w-44 sm:-right-5 sm:h-36 sm:w-56"
-                  aria-hidden="true"
-                />
-                <div className="fragment tilt-r relative px-5 py-6 sm:px-7 sm:py-7">
-                  <div className="flex flex-wrap items-baseline justify-between gap-3">
-                    <p className="eyebrow">Illustrative exhibit</p>
-                    <p className="eyebrow text-muted">One of many</p>
+                <div className="mt-8 rounded-2xl bg-white p-6 shadow-lg">
+                  <p className="eyebrow">Illustrative evidence record</p>
+                  <div className="mt-4 flex flex-wrap items-baseline gap-3">
+                    <span className="cite">{EXHIBIT.id}</span>
+                    <span className="text-lg font-semibold text-ink">{EXHIBIT.label}</span>
                   </div>
-                  <p className="mt-6 flex flex-wrap items-baseline gap-x-4">
-                    <span className="num shrink-0 text-[0.6875rem] text-vermilion-ink">
-                      {EXHIBIT.id}
-                    </span>
-                    <span className="font-cover text-title uppercase leading-none">
-                      {EXHIBIT.label}
-                    </span>
-                  </p>
-                  <p className="num mt-3 text-meta text-ink-2">{EXHIBIT.detail}</p>
-                  <p className="mt-6 border-t border-rule pt-4 text-meta text-muted">
-                    In a real report this row is one of many, each computed from the shelf and quoted
-                    by whatever prose claims it.
+                  <p className="mt-2 text-base text-muted">{EXHIBIT.detail}</p>
+                  <p className="mt-4 text-sm text-muted">
+                    Shown so the format is familiar. Not a measurement of anyone.
                   </p>
                 </div>
               </div>
-            </div>
-          </section>
 
-          {/* 05 · The decision: the choice screen. Two doors, one stamp. */}
-          <section id="decision" className="scroll-mt-4 border-b-2 border-ink py-14 sm:py-16">
-            <div className="story-rise flex flex-wrap items-baseline justify-between gap-x-10 gap-y-3">
-              <h2 className="font-cover text-headline uppercase">Make your move.</h2>
-              <p className="eyebrow">The decision · one of two doors</p>
-            </div>
-
-            <div className="mt-9 grid gap-x-14 gap-y-8 lg:grid-cols-2">
-              {/* Door 01 — honest about its absence: a marked, non-interactive state, never a dead
-                  button pretending to open OAuth. */}
-              <div className="border-t-2 border-ink pt-5">
-                <p className="eyebrow">Door 01</p>
-                <p className="mt-3 font-cover text-title uppercase leading-none text-muted">
-                  Connect YouTube
-                  <span className="ml-3 align-middle text-2xl" aria-hidden="true">
-                    →
-                  </span>
-                </p>
-                <p className="stamp stamp-sm stamp-muted mt-5">Not installed</p>
-                <p className="mt-5 max-w-prose text-meta leading-relaxed text-ink-2">
-                  This door opens when the Google Cloud project behind it clears review. Nothing in
-                  this build talks to Google yet, and no button here pretends otherwise. When it
-                  ships, it reads only what you collected — likes, saves, subscriptions — with your
-                  approval.
-                </p>
+              <div>
+                <div className="space-y-4">
+                  {CONTENTS.map((entry) => (
+                    <div key={entry.n} className="rounded-2xl bg-white p-6 shadow-lg">
+                      <p className="text-sm font-bold text-vermilion-ink num">{entry.n}</p>
+                      <h3 className="mt-2 text-xl font-semibold text-ink">{entry.title}</h3>
+                      <p className="mt-2 text-base leading-relaxed text-muted">{entry.body}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
+            </div>
+          </div>
+        </section>
 
-              {/* Door 02 — the working route, straight into the line-up below. */}
-              <div className="border-t-2 border-vermilion pt-5">
-                <p className="eyebrow">Door 02</p>
-                <a
-                  href="#demo"
-                  className="mt-3 inline-flex items-baseline gap-3 font-cover text-title uppercase leading-none transition-colors hover:text-vermilion"
-                >
-                  Try a synthetic demo
-                  <span aria-hidden="true">↓</span>
+        {/* 07 — The two doors. One is real, one is honestly marked unbuilt. */}
+        <section id="decision" className="scroll-mt-20 bg-white py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+            <div className="mb-14 text-center">
+              <p className="eyebrow">Make your move</p>
+              <h2 className="mt-3 text-headline font-bold text-ink">Two doors.</h2>
+              <p className="mx-auto mt-4 max-w-3xl text-xl text-muted">
+                One needs an account you may not have. The other needs nothing at all.
+              </p>
+            </div>
+
+            <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-2">
+              {connected ? (
+                <article className="rounded-2xl border-2 border-vermilion bg-white p-8 shadow-lg">
+                  <span className="stamp">Connected</span>
+                  <h3 className="mt-5 text-2xl font-bold text-ink">YouTube is connected</h3>
+                  <p className="mt-3 text-base leading-relaxed text-muted">
+                    Read-only access to what you liked, saved and subscribed to. YouTube exposes no
+                    viewing history and no time spent, so neither is claimed.
+                  </p>
+                  <a href="/api/auth/signout" className="btn btn-ghost mt-6">
+                    Disconnect
+                  </a>
+                </article>
+              ) : authConfig !== null ? (
+                <article className="rounded-2xl border-2 border-vermilion bg-white p-8 shadow-lg">
+                  <span className="stamp">Available now</span>
+                  <h3 className="mt-5 text-2xl font-bold text-ink">Connect YouTube</h3>
+                  <p className="mt-3 text-base leading-relaxed text-muted">
+                    Read-only access to the shelf and nothing else. The library is read on this
+                    server, scored here, and no viewing history is ever claimed.
+                  </p>
+                  <a href="/api/auth/google" className="btn btn-primary mt-6">
+                    Connect with Google
+                  </a>
+                </article>
+              ) : (
+                <article className="rounded-2xl border border-rule bg-paper-2 p-8">
+                  <span className="stamp stamp-muted">Not installed</span>
+                  <h3 className="mt-5 text-2xl font-bold text-ink">Connect YouTube</h3>
+                  <p className="mt-3 text-base leading-relaxed text-muted">
+                    This deployment carries no Google credentials, so sign-in is switched off rather
+                    than offered and then failing.
+                  </p>
+                  <p className="mt-6 text-sm text-muted">
+                    When configured, it asks for read-only access and nothing else.
+                  </p>
+                </article>
+              )}
+
+              <article className="rounded-2xl border-2 border-vermilion bg-white p-8 shadow-lg">
+                <span className="stamp">Available now</span>
+                <h3 className="mt-5 text-2xl font-bold text-ink">Try a synthetic demo</h3>
+                <p className="mt-3 text-base leading-relaxed text-muted">
+                  Pick one of the invented libraries and get the real report pipeline: the same
+                  counting, the same score, the same writing. Only the data is make-believe.
+                </p>
+                <a href="#demo" className="btn btn-primary mt-6">
+                  Pick a library
                 </a>
-                <p className="mt-5 max-w-prose text-meta leading-relaxed text-ink-2">
-                  No Google account, no waiting. Pick a fabricated library and the same machinery
-                  that would read a real shelf files its verdict below.
-                </p>
-              </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* 08 — The action itself. */}
+        <section id="demo" className="scroll-mt-20 bg-paper-2 py-20">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+            <div className="mb-12 text-center">
+              <p className="eyebrow">The demo</p>
+              <h2 className="mt-3 text-headline font-bold text-ink">
+                Run it on a library nobody owns.
+              </h2>
             </div>
 
-            <div id="demo" className="mt-12 scroll-mt-4">
+            <div className="mx-auto max-w-4xl rounded-2xl bg-white p-8 shadow-lg sm:p-10">
               <DemoAction demos={demos} defaultKey={DEFAULT_DEMO_KEY} />
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
+
+        {/* 09 — The questions a sceptical visitor actually has. */}
+        <section id="faq" className="scroll-mt-20 bg-white py-20">
+          <div className="mx-auto max-w-3xl px-5 sm:px-6 lg:px-8">
+            <div className="mb-12 text-center">
+              <p className="eyebrow">Fair questions</p>
+              <h2 className="mt-3 text-headline font-bold text-ink">Before you click anything</h2>
+            </div>
+
+            <div className="space-y-4">
+              {FAQ.map((item) => (
+                <details
+                  key={item.q}
+                  className="group rounded-2xl border border-rule bg-gradient-to-r from-tint to-red-50 p-6"
+                >
+                  <summary className="flex items-center justify-between gap-4 text-lg font-semibold text-ink">
+                    {item.q}
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-vermilion-ink transition-transform group-open:rotate-180"
+                    >
+                      ▾
+                    </span>
+                  </summary>
+                  <p className="mt-4 text-base leading-relaxed text-ink-2">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 10 — The closing call. */}
+        <section className="gradient-bg text-white">
+          <div className="mx-auto max-w-4xl px-5 py-20 text-center sm:px-6 lg:px-8">
+            <h2 className="text-headline font-bold">Find out what the shelf says.</h2>
+            <p className="mt-6 text-xl text-tint-2">
+              No account, no key, no download. Pick an invented library and read the case file it
+              produces.
+            </p>
+            <a
+              href="#demo"
+              className="heat-glow mt-10 inline-flex items-center justify-center rounded-xl bg-white px-12 py-5 text-xl font-semibold text-ember transition-colors hover:bg-gray-100"
+            >
+              Roast a sample library
+            </a>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t-2 border-ink">
-        <div className="mx-auto max-w-[80rem] px-5 py-9 sm:px-8">
-          <div className="grid gap-x-14 gap-y-4 lg:grid-cols-2">
-            {PROMISES.map((promise) => (
-              <p key={promise} className="max-w-2xl border-l border-rule pl-4 text-meta text-ink-2">
-                {promise}
+      <footer className="bg-gray-900 py-16 text-white">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="grid gap-10 md:grid-cols-4">
+            <div>
+              <span className="flex items-center gap-2 text-2xl font-bold">
+                <span aria-hidden="true">🔥</span>
+                Roast<span className="text-vermilion">Tube</span>
+              </span>
+              <p className="mt-4 max-w-xs text-sm leading-relaxed text-gray-400">
+                A deterministic read of what you collected, written up as a case file. No account is
+                connected to this build.
               </p>
-            ))}
+            </div>
+
+            <div>
+              <h2 className="font-semibold">The product</h2>
+              <ul className="mt-4 space-y-2 text-sm text-gray-400">
+                {NAV.map((item) => (
+                  <li key={item.href}>
+                    <a href={item.href} className="transition-colors hover:text-white">
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h2 className="font-semibold">The reports</h2>
+              <ul className="mt-4 space-y-2 text-sm text-gray-400">
+                {DEMO_FIXTURES.slice(0, 4).map((fixture) => (
+                  <li key={fixture.key}>
+                    <Link
+                      href={`/report/${fixture.key}`}
+                      className="transition-colors hover:text-white"
+                    >
+                      {fixture.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h2 className="font-semibold">Still to come</h2>
+              <ul className="mt-4 space-y-2 text-sm text-gray-400">
+                <li>
+                  Live analysis
+                  <span className="ml-2 rounded-full bg-ember px-2 py-0.5 text-xs font-semibold text-white">
+                    Soon
+                  </span>
+                </li>
+              </ul>
+            </div>
           </div>
-          <p className="eyebrow mt-10">RoastTube · printed for the web · no issue, no refunds</p>
-          <p className="mt-4 max-w-3xl text-meta text-muted">
-            No YouTube account is connected, and no data leaves this machine except the evidence
-            summary sent to the writing model when a key is configured.
-          </p>
+
+          <div className="mt-12 border-t border-gray-800 pt-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <ul className="max-w-3xl space-y-2 text-sm text-gray-400">
+                {PROMISES.map((promise) => (
+                  <li key={promise}>{promise}</li>
+                ))}
+              </ul>
+              <p className="shrink-0 text-sm text-gray-400">
+                RoastTube · synthetic edition
+              </p>
+            </div>
+          </div>
         </div>
       </footer>
     </div>

@@ -123,7 +123,7 @@ export function DemoAction({
                   />
                   <span
                     id={`profile-${demo.key}`}
-                    className="font-cover text-title uppercase leading-none"
+                    className="text-title font-semibold leading-tight text-ink"
                   >
                     {demo.label}
                   </span>
@@ -137,7 +137,7 @@ export function DemoAction({
           </div>
         </fieldset>
 
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t-2 border-ink pt-6">
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-rule pt-6">
           <button type="submit" disabled={loading} className="btn btn-primary">
             {loading ? 'Reading the shelf…' : 'Roast my YouTube'}
           </button>
@@ -149,7 +149,7 @@ export function DemoAction({
 
       <div className="mt-8" aria-live="polite">
         {loading && (
-          <div className="border-t-2 border-ink bg-paper-2 px-5 py-6 sm:px-7" role="status">
+          <div className="rounded-2xl bg-paper-2 px-6 py-7 sm:px-8" role="status">
             <p className="eyebrow text-vermilion-ink">Working</p>
             <p className="mt-2 max-w-prose text-meta text-ink-2">
               Counting the collections, computing the score, then writing the report.
@@ -167,7 +167,7 @@ export function DemoAction({
         )}
 
         {state.status === 'error' && (
-          <div className="border-2 border-vermilion px-5 py-6 sm:px-7" role="alert">
+          <div className="rounded-2xl border border-vermilion bg-tint px-6 py-7 sm:px-8" role="alert">
             <p className="eyebrow text-vermilion-ink">Error</p>
             <p className="mt-2 max-w-prose text-meta text-ink-2">{state.message}</p>
             <button type="button" onClick={() => void run()} className="btn btn-ghost mt-5">

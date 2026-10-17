@@ -31,7 +31,7 @@ export function ScoreGauge({
   const clamped = Math.min(100, Math.max(0, score));
 
   return (
-    <section className="reveal border-t-2 border-ink pt-7" aria-labelledby="score-heading">
+    <section className="reveal rounded-2xl bg-white p-6 shadow-lg sm:p-8" aria-labelledby="score-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h2 id="score-heading" className="section-label">
           01 — Brain-rot score
@@ -42,16 +42,16 @@ export function ScoreGauge({
       </div>
 
       <div className="mt-6 flex flex-wrap items-end gap-x-7 gap-y-2">
-        <p className="score-in font-cover text-[clamp(3.5rem,11vw,6.75rem)] leading-[0.8] tabular-nums">
+        <p className="score-in num text-[clamp(3.5rem,11vw,6.75rem)] font-bold leading-[0.8] text-ink">
           {score}
-          <span className="ml-2 font-sans text-title font-normal tracking-normal text-muted">/100</span>
+          <span className="ml-2 text-title font-normal text-muted">/100</span>
         </p>
-        <p className="mb-3 font-cover text-title uppercase text-vermilion-ink">{band}</p>
+        <p className="mb-3 text-title font-bold text-vermilion-ink">{band}</p>
       </div>
 
-      <div className="mt-9">
+      <div className="mt-8">
         <div
-          className="h-2.5 w-full bg-paper-2"
+          className="h-2.5 w-full overflow-hidden rounded-full bg-paper-2"
           role="img"
           aria-label={`Brain-rot score ${score} out of 100, in the ${band.toLowerCase()} band`}
         >
@@ -63,7 +63,7 @@ export function ScoreGauge({
             return (
               <p
                 key={entry.label}
-                className={`eyebrow border-t-2 pt-2 ${
+                className={`eyebrow border-t pt-2 ${
                   active ? 'border-vermilion text-vermilion-ink' : 'border-rule text-muted'
                 }`}
               >
@@ -74,8 +74,8 @@ export function ScoreGauge({
         </div>
       </div>
 
-      <details className="mt-9 border-t border-rule pt-4">
-        <summary className="eyebrow transition-colors hover:text-vermilion">
+      <details className="mt-8 border-t border-rule pt-4">
+        <summary className="eyebrow transition-colors hover:text-vermilion-ink">
           How that number is built ({components.length} weighted components)
         </summary>
         <ul className="mt-5 max-w-3xl">
