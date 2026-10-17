@@ -1,9 +1,36 @@
 # RoastTube — Implementation Plan
 
-Status: plan only. No code written. This is the only file created.
+**Status: Phases 1 through 4A are built. Phase 5 (real YouTube ingestion) is specified and not started.**
+The executable Phase 5 plan is `PHASE-5-IMPLEMENTATION-PLAN.md`; the Phase 4A resumption checklist is
+`PHASE-4A-CHECKLIST.md`. This file remains the specification of record.
 
 Decisions locked by the user: **architecture/plan only**, and **Gemini API key available, no Google OAuth client yet**.
-The "no OAuth client" fact is load-bearing: every layer must be runnable and testable without live Google credentials.
+The "no OAuth client" fact is load-bearing in a way that outlived itself: every layer must stay runnable and
+testable without live Google credentials, because the no-credential path is now a shipped product feature
+rather than a bootstrap workaround.
+
+## What was actually built — reconciliation
+
+Sections below were written before any code existed. Where the build diverged, the divergence is listed here
+and the section is left intact so the original reasoning survives. **Read this table before trusting a
+section.**
+
+| § | Was planned | What was built, and why |
+|---|---|---|
+| §6 | `src/app/`, an `Auth.js` catch-all route, `prisma/` | `app/` at the repository root (Next.js App Router convention) and `src/lib/**` for every piece of logic. **No Prisma, no database, no Auth.js.** |
+| §6, §8 | Auth.js with the adapter tables | A hand-rolled OAuth 2.0 flow in `src/lib/auth/**`: PKCE with `S256`, a constant-time state check, and the session sealed into an AES-256-GCM `rt_session` cookie. No adapter tables exist and nothing needs them. |
+| §2 | A call to resolve each subscription's category | **Rejected.** Phase 5 computes divergence per *channel* instead — the channel ids are already in the payload, so the signal costs zero extra calls. See `PHASE-5-IMPLEMENTATION-PLAN.md` §0 (D1). |
+| §2 | `playlistItems.list` per playlist, ≤5 calls | **Dropped.** It would only have populated two `RawPlaylist` fields that no fixture fills and nothing reads; Phase 5 deletes them (D2). |
+| §8 | `POST /api/analyze`, `GET /api/report/[id]`, `GET /api/og`, `POST /api/account/delete` | Only `POST /api/analyze` (a fixture key in, a report out) and the three hand-rolled `app/api/auth/*` routes, plus the server-rendered `app/report/[fixture]/page.tsx`. No share links, no OG image, no account deletion. |
+| §9 | "Dark, animated reveal" | A light, card-based design matching `roast-my-resume.com`, chosen by the user. See `app/globals.css`. |
+| §7 | Prisma with a `Report` table | **Deferred, as this section already advised.** Phase 5 caches one report per session in process memory instead. |
+| §5, §10 | The anti-hallucination and boundary tests | Built as described and extended: a static `process.env` reader allowlist, a client-component allowlist, and an `app/` file allowlist. |
+| §13 | Phases 0–5 | Phases 0, 1, 2, 3 and 4A are done. Phase 5 is planned. |
+| §12 | Risk #4, the OAuth verification wall | Not retired, but no longer blocking: real credentials now exist and the consent screen stays in Testing mode. |
+
+The honesty claims this project rests on are intact and test-enforced: every factual claim cites a computed
+`Evidence` id, the score and archetype are computed server-side before the writer runs and cannot be changed by
+it, nothing claims viewing history or time spent, and the demo runs with no OAuth client and no API key.
 
 ---
 
@@ -55,23 +82,33 @@ This is both an honesty requirement and a better comedic angle — the existing 
 Default project quota is **10,000 units/day**; list calls cost **1 unit** each, and `search.list` costs **100**
 (the only reason a portfolio app ever dies). Quota is per Google Cloud project, not per user.
 
-Per report, with hard caps:
+Per report, with hard caps. **This table is what Phase 5 will actually call** — it replaces the original
+estimate of ~18 units, which budgeted a category resolution per subscription and a `playlistItems.list` per
+playlist. Both were dropped: the first because divergence is now computed per channel from data already in
+hand, the second because nothing consumed its output. See `PHASE-5-IMPLEMENTATION-PLAN.md` §0 and §4.4.
 
 | Call | Units | Cap | Purpose |
 |---|---|---|---|
 | `channels.list(mine=true)` | 1 | 1 | own channel, get `relatedPlaylists.likes` id |
 | `videoCategories.list` | 1 | 1 | categoryId → name map |
-| `subscriptions.list(mine=true)` | 1 | 3 pages (150 subs) | channels + subscribe timestamps |
-| `playlistItems.list(likes)` | 1 | 3 pages (150 items) | liked videos + like timestamps |
+| `subscriptions.list(mine=true)` | 1/page | 3 pages (150 subs) | channels + subscribe timestamps |
+| `playlistItems.list(likes)` | 1/page | 3 pages (150 items) | liked videos + like timestamps |
 | `playlists.list(mine=true)` | 1 | 1 (max 25) | playlist inventory |
-| `playlistItems.list(playlist)` | 1 | 1 page × ≤5 playlists | playlist contents |
-| `videos.list` (50 ids per call) | 1 | ⌈≤350 / 50⌉ = 7 | category, duration, views, publish date |
-| **Total** | ~**18 units** | | |
+| `videos.list` (50 ids per call) | 1 per 50 | ⌈150 / 50⌉ = 3 | category, duration, views, publish date |
+| **Total** | **≤ 12 units** | | |
 
-⇒ ~**550 reports/day** on default quota. Never call `search.list`. Cache every report for 24h keyed by
-`userId + hash(normalized signals)` so a page refresh cannot burn quota or Gemini tokens.
+⇒ **~830 reports/day** on default quota. Never call `search.list`. Cache every report for 24h so a page
+refresh cannot burn quota or Gemini tokens — Phase 5's cache is in-process and keyed by a hash of the refresh
+token, because the `youtube.readonly` scope grants no stable user id to key on. That limit is recorded as a
+`shortcut:` in the code rather than glossed over.
 
 **Batching rule:** `videos.list` is called with 50 comma-separated IDs, in one request, not a loop.
+
+**Truncation rule:** a fetch that stops at one of these caps is reported as `truncated`
+(`PHASE-5-IMPLEMENTATION-PLAN.md` §3.1), never as a complete collection.
+
+**Failure rule:** a provider refusal — 401, 403 `quotaExceeded`, 429, any 5xx, a timeout — is `unavailable`,
+never `empty`. A failed read must never render as "you have nothing".
 
 ---
 
@@ -85,8 +122,14 @@ Raw inputs → `SignalSet`:
 - **Title keyword buckets** — normalized token frequency over video titles + channel names, matched against a
   hand-curated lexicon: `tutorial`, `react/ranked/esports`, `meme/shitpost`, `conspiracy/doc`, `finance/crypto`,
   `self-improvement/motivation`, `asmr/lofi`, `news/politics`. Deterministic regex, no embeddings, no LLM.
-- **Intent-vs-consumption divergence** — subscribe share vs like share per category. The gap *is* the joke:
-  "subscribed to 40 coding channels, liked 0 coding videos." This is the highest-value signal in the dataset.
+- **Intent-vs-consumption divergence** — the highest-value signal in the dataset, and the one whose *form*
+  changed. As built, `CategorySignal.divergence` compares subscribe share against like share per category,
+  which needs a category per subscribed channel — and `subscriptions.list` returns none, so that rule can only
+  fire on synthetic fixtures. **Phase 5 therefore adds a per-channel divergence**: `RawSubscription.channelId`
+  and `RawLikedVideo.channelId` are both already in the payload, so "you follow 40 channels and have never
+  liked a single video from 12 of them" is computable with **zero extra API calls**. The category rule is kept
+  for the fixtures and labelled dormant in code rather than deleted quietly. See
+  `PHASE-5-IMPLEMENTATION-PLAN.md` §0 (D1) and §3.4.
 - **Like hour-of-day histogram** — from likes `snippet.publishedAt` in the user's timezone.
   This is what makes "The 2 AM Conspiracy Detective" a *derived* archetype instead of a random one.
 - **Short-form share** — `contentDetails.duration < PT1M` (Shorts) as a fraction of likes.
@@ -152,10 +195,13 @@ unable to reach the UI.
 - clinical framing (*addiction*, *disorder*, *diagnosis*)
 - jokes about protected attributes, appearance, or anything other than *habits in the data*
 
-`assertNoBannedPhrases()` runs as a unit test over (a) the prompt template and (b) recorded model outputs.
+**Built.** `assertNoBannedPhrases(text, label)` lives in `src/lib/ai/prompt.ts` and is asserted from three test
+files — over the built prompt, over the repair prompt, and over every line the deterministic template can
+produce, which is what stops the fallback path from being the one hole in the policy.
 
 **Single source of truth for output shape:** the Zod schema is authoritative; the Gemini `responseSchema` is
-derived from it (`zod-to-json-schema`) and the response is Zod-parsed anyway. Structured output
+derived from it with Zod 4's own `z.toJSONSchema` (not the `zod-to-json-schema` package the first draft named)
+and the response is Zod-parsed anyway. Structured output
 (`responseMimeType: application/json`) plus one repair retry, then template fallback.
 
 **Graceful degradation:** `renderTemplateRoast(analysis)` produces a complete, honest, deterministic report with
@@ -166,43 +212,67 @@ zero AI calls. It is the E2E fixture, the offline dev path, and the fallback whe
 ## 6. Module layout
 
 Boundary rule that makes the guarantee checkable: **`analysis/` must never import `ai/`.**
-`ai/` accepts `AnalysisResult` and returns validated text fields only.
+`ai/` accepts `AnalysisResult` and returns validated text fields only. A static test in
+`tests/unit/boundary.test.ts` enforces both directions, along with "`analysis/` imports nothing but its own
+siblings" and "`analysis/` reads no ambient clock, no randomness, no I/O and no DOM".
+
+**This is the layout as built**, not as planned:
 
 ```
-src/
-  app/
-    page.tsx                          landing + "Connect YouTube"
-    report/[id]/page.tsx              report reveal (server component)
-    api/auth/[...nextauth]/route.ts   Auth.js
-    api/analyze/route.ts              pipeline entry
-    api/report/[id]/route.ts          cached report
-    api/og/route.tsx                  share card via next/og ImageResponse
-  auth.ts                             Auth.js config + scopes + token refresh + invalid_grant handling
-  lib/
-    youtube/
-      client.ts                       authed fetch, refresh, quota accounting, retry/backoff
-      activity.ts                     subscriptions / likes / playlists -> RawActivity
-      videos.ts                       batched videos.list hydration
-      quota.ts                        per-day counter
-    analysis/                         PURE. no net, no db, no ai
-      types.ts  normalize.ts  keywords.ts  categories.ts
-      score.ts  archetypes.ts  contradictions.ts  index.ts
-    ai/
-      gemini.ts                       server-only client
-      roast-schema.ts                 Zod schema + derived JSON schema
-      prompt.ts                       prompt built from AnalysisResult only
-      generate.ts                     call -> validate -> repair -> fallback
-      template.ts                     deterministic fallback roast
-    privacy/
-      delete-user.ts  revoke.ts
-  components/report/*                 gauge, archetype card, red flags, share button
-prisma/schema.prisma
-tests/{unit,contract,e2e}/
+app/                                  pages and route handlers only; no logic
+  layout.tsx                          DM Sans via next/font, skip link, metadata
+  page.tsx                            landing page; the only consumer of the session cookie
+  globals.css                         the whole design system (Tailwind v4 @theme tokens)
+  report/[fixture]/page.tsx           report reveal (server component)
+  api/analyze/route.ts                demo pipeline entry: a fixture key in, a report out
+  api/auth/google/route.ts            authorize redirect
+  api/auth/google/callback/route.ts   state check + code exchange + session cookie
+  api/auth/signout/route.ts           revoke the grant, always clear the cookie
+components/
+  demo-action.tsx                     the ONLY 'use client' file in the repository
+  report/{report-dashboard,score-gauge,evidence-panel,sources-panel}.tsx
+src/lib/
+  youtube/                            NOT YET WRITTEN — this is Phase 5, see
+                                      PHASE-5-IMPLEMENTATION-PLAN.md §2 and §4
+  analysis/                           PURE. no net, no db, no ai, no clock
+    types.ts  sanitize.ts  metrics.ts  keywords.ts  evidence.ts
+    scoring.ts  contradictions.ts  config.ts  util.ts  index.ts
+  ai/
+    gemini.ts                         server-only client; the only reader of GEMINI_API_KEY
+    roast-schema.ts                   Zod schema + derived JSON schema
+    prompt.ts                         prompt built from AnalysisResult only
+    generate.ts                       call -> validate -> repair -> template fallback
+    template.ts                       deterministic fallback roast
+  auth/                               hand-rolled, not Auth.js
+    config.ts                         the only environment reader in the auth layer
+    oauth.ts                          PKCE, state, the authorize URL, both token calls
+    session.ts                        AES-256-GCM sealed cookie; open/serialize/refresh decisions
+    session-lifecycle.ts              ensureFreshSession, revokeGrant, endSession
+  report/
+    demo.ts                           the synthetic demo libraries + runDemoReport
+    payload.ts                        the one shape the browser is allowed to see
+tests/
+  unit/                               one file per module, plus the static boundary checks
+  fixtures/                           synthetic.ts, adversarial.ts, ai.ts
+e2e/                                  demo.spec.ts, accessibility.spec.ts
 ```
+
+Two notes that matter when adding files:
+
+- `src/lib/report/demo.ts` imports the fixtures from `tests/fixtures/**`. That is deliberate — the demo *is*
+  the test suite's synthetic data — but it means `tests/` is part of the build graph, so a fixture that stops
+  typechecking breaks the app.
+- Anything added under `app/` or `components/` must be added to the allowlist in
+  `tests/unit/app-boundary.test.ts` in the same change. Adding a file there is allowed; doing it silently is not.
 
 ---
 
 ## 7. Data model (Prisma / Postgres)
+
+**Status: nothing in this section exists.** There is no `prisma/` directory, no schema and no database. All of
+it is kept as the plan for when persistence earns its place. The advice below was followed rather than
+overridden: v1 uses the sealed session cookie and no persistence. Phase 5 therefore caches a report in process
+memory rather than in a `Report` table.
 
 - `User`, `Account`, `Session`, `VerificationToken` — Auth.js adapter tables.
 - `Report` — `id`, `userId`, `createdAt`, `brainRotScore`, `archetype`, `metricsJson`, `roastJson`,
@@ -220,28 +290,53 @@ you actually need beyond Auth.js.
 
 ## 8. API surface
 
+**As built, and as Phase 5 extends it.** The originally-planned routes are kept in the table struck through,
+so it is visible what does not exist.
+
 | Route | Notes |
 |---|---|
-| `POST /api/analyze` | requires session; runs pipeline; 24h cache by `inputHash`; per-user rate limit |
-| `GET /api/report/[id]` | public read for share links; returns only the sanitized report, never tokens or raw activity |
-| `GET /api/og?r=[id]` | `ImageResponse` share card |
-| `POST /api/account/delete` | deletes user + cascade + revokes Google token |
-| Auth.js `/api/auth/*` | scopes: `openid email profile` + `https://www.googleapis.com/auth/youtube.readonly`; `access_type=offline`, `prompt=consent` |
+| `POST /api/analyze` | **built.** Demo path only: accepts a bare fixture key, no session, no YouTube, no database. Input is a `z.strictObject`, so it cannot be widened by accident. |
+| `POST /api/analyze/library` | **Phase 5.** The live path: session in, `ReportPayload` out, 24h in-process cache, and the first caller of `ensureFreshSession`. |
+| `GET /api/auth/google` | **built.** Authorize redirect; 503 plus an explanation, and no redirect at all, when no credentials are configured. |
+| `GET /api/auth/google/callback` | **built.** Constant-time state check, PKCE code exchange, sealed session cookie, or a redirect carrying an explicit `auth` error indicator. |
+| `POST /api/auth/signout` | **built.** Revokes the grant and clears the cookie on every path, so a provider outage cannot strand a user. |
+| ~~`GET /api/report/[id]`~~ | not built. Share links need persistence, which was deferred. |
+| ~~`GET /api/og?r=[id]`~~ | not built. |
+| ~~`POST /api/account/delete`~~ | not built. |
+| ~~Auth.js `/api/auth/[...nextauth]`~~ | not built, and not wanted: the flow is hand-rolled in `src/lib/auth/**`. |
 
-`youtube.readonly` is the correct single scope: it covers subscriptions, likes and playlists reads, and grants
-nothing writable. Do not request `youtube.force-ssl` or `youtube`.
+**Scope correction.** The original table asked for `openid email profile` plus
+`https://www.googleapis.com/auth/youtube.readonly`. What was built requests **`youtube.readonly` alone**, which
+is the minimum that covers subscriptions, likes and playlists reads and grants nothing writable. One consequence
+is load-bearing and Phase 5 has to live with it: without `openid` there is no stable user identifier, so nothing
+can be keyed per user — which is why the live cache is keyed by a hash of the refresh token instead.
+
+`youtube.readonly` is the correct single scope. Do not request `youtube.force-ssl` or `youtube`.
 
 Error handling that matters: Google revokes refresh tokens carrying a YouTube scope when the user changes their
 password. Treat `invalid_grant` as **"reconnect required"** in the UI, never as a retryable error.
+`ensureFreshSession` already models this as its own outcome, distinct from a transient provider failure.
 
 ---
 
 ## 9. UI
 
-Dark, animated reveal on `report/[id]` — score gauge, archetype card, roast, red flags, runner-up archetypes,
-share button. Sources panel listing which endpoints returned data and how many items each contributed, plus the
-plain statement that this is a sample of what the API exposed. Treat the sources panel as a feature, not a
-disclaimer: it is the visible proof that the roast is evidence-based.
+**Built, with the palette changed by the user's instruction.** The report is a light, card-based case file
+matching `roast-my-resume.com` — score gauge, archetype card, roast lines, red flags, runner-up archetypes, and
+a sources panel. The dark animated reveal described in the original draft was dropped in favour of that
+reference. The structure the draft called for survived the repaint:
+
+- The sources panel lists which endpoints returned data and how many items each contributed, and states plainly
+  that this is a sample of what the API exposed. Treat it as a feature, not a disclaimer: it is the visible
+  proof that the roast is evidence-based.
+- It already has a "What this report cannot say" block, which is where the no-watch-history claim lives in the
+  UI rather than only in the docs.
+- Phase 5 adds one column value to that panel: `truncated`, displayed as `partial`, so a capped read is visibly
+  capped. See `PHASE-5-IMPLEMENTATION-PLAN.md` §3.1.
+
+Two constraints a further restyle must respect, both test-enforced: exactly one client component exists
+(`components/demo-action.tsx`), and no file under `app/` or `components/` may set `innerHTML` or use
+`dangerouslySetInnerHTML`. Interactive affordances therefore use native `<details>` rather than a JS toggle.
 
 ---
 
@@ -257,26 +352,42 @@ disclaimer: it is the visible proof that the roast is evidence-based.
   interception) and run the full flow with the template-roast fallback enabled. **CI never touches live YouTube
   or live Gemini.**
 
-The mock-first E2E is not a nice-to-have: it is the only way this project is testable until the Google Cloud
-project exists, and it is what keeps CI deterministic afterwards.
+The mock-first E2E is not a nice-to-have: it is what keeps CI deterministic, and it is now also what keeps the
+live path from quietly becoming the only tested one. **No test in this repository has ever made a live YouTube
+or Gemini call, and none should.** The E2E suite additionally asserts that nothing leaves the origin, which is
+why the `/` page must never load a font from a CDN.
 
 ---
 
 ## 11. Privacy, security, legal
 
-- Request the minimum scope; never store raw activity beyond what `Report` needs.
+**Status:** partially built, and one rule below is now load-bearing in a new way. Phase 5 records real provider
+responses to settle its assumptions, and **a raw dump is the user's own account data** — it must stay out of
+git, and the committed fixture derived from it must be shape-only, with human-readable strings substituted and
+the substitution documented. See `PHASE-5-IMPLEMENTATION-PLAN.md` §5.3.
+
+- Request the minimum scope; never store raw activity beyond what `Report` needs. **Built as
+  `youtube.readonly` alone** — no `openid`, no profile, nothing writable.
 - Encryption at rest comes from managed Postgres; do not cache access tokens anywhere but the adapter tables.
-- `POST /api/account/delete` cascade-deletes and revokes the Google grant.
+  **Neither exists.** There is no database, and the token lives only inside the AES-256-GCM sealed session
+  cookie, which is httpOnly, SameSite=Lax, server-only, and never returned to a client or written to a log.
+- `POST /api/account/delete` cascade-deletes and revokes the Google grant. **Not built.** What exists is
+  `POST /api/auth/signout`, which revokes the grant at Google and always clears the cookie — including when the
+  revocation fails, so a provider outage cannot strand a signed-in user.
 - OAuth consent screen, even in Testing, requires a privacy policy URL and a homepage URL — a GitHub Pages
   page is sufficient.
 - **Verification:** all YouTube scopes are classified sensitive by Google, and read-only is included. A public
   app needs OAuth verification (branding, demo video, privacy review, multi-week turnaround), and server-side
   storage of user data can pull in an annual security assessment. **Do not attempt this for a portfolio.** Keep
-  the consent screen in Testing with ≤100 test users and say so in the README. Confirm the exact published
-  classification for `youtube.readonly` in Cloud Console before writing any launch docs.
+  the consent screen in Testing with ≤100 test users and say so in the README. **This is in force now:** real
+  credentials exist, so any Google account that is not on the test-user list hits "Access blocked" — expected,
+  not a bug.
 - Gemini: server-side only, key never in the client bundle, no user PII in prompts beyond aggregated metrics.
+  **In force and test-enforced:** the client-bundle secret scan is a Phase 5 gate, and the prompt is built from
+  `AnalysisResult` only — the model never sees a raw provider record.
 - Roast safety: habits only, no protected attributes, no clinical language. Exercise: roast your own account
-  first and read the output before shipping.
+  first and read the output before shipping. **Still outstanding**, and Phase 5 is the first phase where it is
+  possible to do at all.
 
 ---
 
@@ -297,35 +408,57 @@ project exists, and it is what keeps CI deterministic afterwards.
 
 ## 13. Roadmap
 
+Each phase is independently demoable. Phases 1 and 2 run with zero network access, so the riskiest work was also
+the most testable — which is why they were built first and have held up.
+
 - **Phase 0 — credential spike (unblocks everything).** Create the Google Cloud project, enable YouTube Data API
   v3, OAuth consent screen in Testing with yourself as a test user, Web OAuth client. Record real API responses
-  as fixtures. Until this exists, hand-author fixtures matching the documented response shapes and build against
-  those.
+  as fixtures. **Done late, and only in part:** the project, the API and the credentials exist as of Phase 4A,
+  but the recording step has still never run. That is Phase 5's step 0.
 - **Phase 1 — measurement.** `analysis/` end to end with fixtures: normalize → signals → score → archetypes →
-  contradictions. Full unit tests. No UI, no AI. This is the part that must be right.
-- **Phase 2 — AI layer.** Zod roast schema, prompt from `AnalysisResult`, validator, template fallback,
-  boundary tests.
-- **Phase 3 — app.** Auth.js + Google, `/api/analyze`, report page, animated reveal, share card, sources panel.
-  Add Postgres + `Report` here for share links.
+  contradictions. Full unit tests. No UI, no AI. **Done:** this is the part that had to be right, and it is the
+  part that has not needed to change since.
+- **Phase 2 — AI layer.** Zod roast schema, prompt from `AnalysisResult`, validator, template fallback, boundary
+  tests. **Done.**
+- **Phase 3 — app.** Auth, `/api/analyze`, report page, reveal, sources panel. **Done, with two deliberate
+  deviations:** the UI is light rather than dark (the user's design reference), and there is no share card, no
+  Postgres and no `Report` table — so the demo path needs neither a session nor a key.
 - **Phase 4 — production hygiene.** Rate limiting, 24h cache, quota accounting, account deletion, error states,
-  E2E suite.
-- **Phase 5 — growth.** Intensity levels, then consented comparisons, then recurring re-roasts.
-
-Each phase is independently demoable. Phases 1 and 2 run with zero network access, so the riskiest work is also
-the most testable.
+  E2E suite. **Partly done.** The E2E suite, the error states and the boundary tests exist. **Phase 4A** — the
+  prerequisite for everything else — built real Google OAuth with a sealed session cookie, and then stopped: it
+  was blocked on credentials that only arrived afterwards. Rate limiting, quota accounting, account deletion and
+  the planned 24h cache are still absent, and the live path now inherits them as Phase 5 work.
+- **Phase 5 — real ingestion. Specified, not started.** `src/lib/youtube/` and the live report path. See
+  `PHASE-5-IMPLEMENTATION-PLAN.md`, which is the plan of record for it and supersedes this bullet.
+- **Phase 6 — growth.** Intensity levels, then consented comparisons, then recurring re-roasts. Untouched, and
+  correctly so: none of it is worth building before a real report exists to look at.
 
 ---
 
 ## 14. Immediate next steps
 
-1. Do the Phase 0 spike, or explicitly accept hand-authored fixtures for now.
-2. Lock the `SignalSet` and `Evidence` types — every later layer depends on them.
-3. Write the scoring weights and archetype rules as a short spec, since those encode the product's taste.
-4. Build `analysis/` with tests before any UI exists.
+1. **Run Phase 5 step 0** — the throwaway recording script in `PHASE-5-IMPLEMENTATION-PLAN.md` §5. It dumps real
+   provider responses to disk and settles assumptions A1–A9 before any adapter code is written.
+2. **Apply the four decisions** recorded in that plan's §0 to the contracts: `'truncated'`, the per-channel
+   divergence block, the deletion of the two dead `RawPlaylist` fields, and the live route and page.
+3. **Write `src/lib/youtube/`** against the recorded shapes, never against assumptions.
+4. **Then read a real report** before touching archetypes, tone or anything downstream of it.
 
 ## 15. Open questions for the user
 
-1. Run the Phase 0 spike now, or build against hand-authored fixtures first?
-2. Free-tier Gemini only, or is paid acceptable? This sets how aggressively to cache and degrade.
-3. Is Postgres wanted in v1, or defer to Phase 3 with JWT-only sessions?
-4. Target: run locally for demos, or deploy to Vercel? Vercel changes the OG-image and timeout story slightly.
+Answered, kept here so the answers are not re-litigated:
+
+1. ~~Run the Phase 0 spike now, or build against hand-authored fixtures first?~~ **Answered:** build against
+   hand-authored fixtures first — that decision is what let Phases 1 and 2 be built and tested before any
+   credential existed. Phase 5 now runs the recording step for real.
+2. ~~Free-tier Gemini only, or is paid acceptable?~~ **Answered:** a real `GEMINI_API_KEY` is set. The
+   template fallback stays regardless, because the app must still work with no key at all.
+3. ~~Is Postgres wanted in v1, or defer to Phase 3 with JWT-only sessions?~~ **Answered:** deferred, and it never
+   arrived. No database at all; Phase 5 caches in process memory and records that limit as a `shortcut:`.
+4. ~~Target: run locally for demos, or deploy to Vercel?~~ **Answered:** local, on `http://localhost:3000`. The
+   registered OAuth redirect URI is pinned to that origin, so a deployment is a real piece of work rather than a
+   push.
+5. **Still open:** the tone pass. The product must be brutal and funny enough to hook a visitor, and the current
+   surface reads institutional — "case file", "evidence", "under investigation". The discipline stays; the voice
+   is what changes. Deliberately sequenced after Phase 5, because it is easier to judge once there is a real
+   report to read.
