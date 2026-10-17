@@ -85,10 +85,13 @@ describe('the prompt leaks no raw YouTube records', () => {
     }
   });
 
-  it('contains no playlist item title', () => {
+  it('contains no playlist name or id', () => {
+    // This used to iterate `playlist.itemTitles`, which every fixture left empty — so the loop body never
+    // ran and the test asserted nothing. `RawPlaylist` no longer carries item titles at all, so the
+    // remaining raw playlist values are its own name and id.
     for (const playlist of FIXTURES_BY_NAME.productivityProcrastinator.activity.playlists) {
-      for (const title of playlist.itemTitles) {
-        expect(richPrompt, `playlist item ${title}`).not.toContain(title);
+      for (const value of [playlist.title, playlist.playlistId]) {
+        expect(richPrompt, `playlist ${value}`).not.toContain(value);
       }
     }
   });

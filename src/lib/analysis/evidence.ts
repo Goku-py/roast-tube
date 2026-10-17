@@ -22,6 +22,7 @@ export const evidenceIds = {
   counts: () => 'counts',
   category: (categoryId: string | null) => `category:${categoryId ?? 'uncategorised'}`,
   divergence: (categoryId: string | null) => `divergence:${categoryId ?? 'uncategorised'}`,
+  deadSubscriptions: () => 'divergence:dead-subscriptions',
   keyword: (id: KeywordBucketId) => `keyword:${id}`,
   lateNight: () => 'timing:late-night',
   peakHour: () => 'timing:peak-hour',
@@ -184,6 +185,21 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
         `Subscriptions span ${fmt(signalSet.velocity.spanDays)} days across ` +
         `${fmt(signalSet.velocity.activeDays)} distinct local days.`,
       value: signalSet.velocity.maxIn7d,
+    });
+  }
+
+  // Divergence compares two sides, so it needs both. With no liked videos there is no liked side, and
+  // "all 500 of your subscriptions are dead" describes an empty collection rather than a finding — the
+  // same reason the category divergence above skips a zero liked total.
+  if (totalLikes > 0 && signalSet.divergence.deadSubscriptionCount > 0) {
+    evidence.push({
+      id: evidenceIds.deadSubscriptions(),
+      kind: 'divergence',
+      label:
+        `${fmt(signalSet.divergence.deadSubscriptionCount)} of the ` +
+        `${fmt(signalSet.divergence.subscriptionDenominator)} channels you subscribe to have never ` +
+        `had a video you liked.`,
+      value: signalSet.divergence.deadSubscriptionShare,
     });
   }
 

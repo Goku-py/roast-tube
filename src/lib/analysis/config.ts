@@ -120,6 +120,17 @@ export const RED_FLAG_THRESHOLDS = {
 
   memeMinShare: 0.3,
   memeMinCount: 5,
+
+  /**
+   * Follows a channel and has never liked a single video from it.
+   *
+   * Calibrated against the live recording of 2026-10-17: 134 of 150 subscription records were dead,
+   * a share of 0.893. That makes 0.5 a floor rather than a tuned boundary — with one account measured
+   * there is no baseline to tune against — and the count floor is what stops a small account from
+   * firing on a single dead subscription.
+   */
+  deadSubscriptionMinShare: 0.5,
+  deadSubscriptionMinCount: 10,
 } as const;
 
 // ---------------------------------------------------------------------------

@@ -51,7 +51,7 @@ const WRONG_TYPES_EVERYWHERE = {
     },
   ],
   subscriptions: [{ channelId: null, channelTitle: undefined, categoryId: 7, subscribedAt: '' }],
-  playlists: [{ playlistId: '', title: 'no id', itemCount: -3, itemVideoIds: 'nope', itemTitles: null }],
+  playlists: [{ playlistId: '', title: 'no id', itemCount: -3 }],
   categoryNames: 'not a record',
   fetchedAt: { not: 'a date' },
   sources: ['not', 'a', 'record'],

@@ -342,17 +342,56 @@ It must:
 
 Fill in this table in `scratch/dumps/notes.md`, and copy the answers into §5.3 of *this* file.
 
+**Filled in from a live recording made 2026-10-17.** Every row below is measured, not inferred; the two rows
+that did *not* come back clean are called out in §5.2a.
+
 | # | Assumption to confirm from the dump | Confirmed? |
 |---|---|---|
-| A1 | On the likes playlist, `snippet.publishedAt` is *when the user liked*, not when the video was published. Check against a like whose date you remember. | |
-| A2 | `contentDetails.duration` is ISO-8601 and parses; a livestream returns `P0D`; a long video returns hours. | |
-| A3 | `statistics.viewCount`/`likeCount` are **strings**, and are **absent** rather than `"0"` when hidden. | |
-| A4 | `statistics.subscriberCount` plus `hiddenSubscriberCount: true` on a channel that hides them. | |
-| A5 | `videoCategories.list` ids resolve for your region and match the ids your liked videos report. | |
-| A6 | `subscriptions.list` → `snippet.publishedAt` is *when the user subscribed*. | |
-| A7 | How many likes a heavy account actually returns in three pages, and whether a `nextPageToken` remains. | |
-| A8 | Every timestamp carries a UTC offset and ends in `Z`. | |
-| A9 | `bad-token.json` returns a status and reason that the client maps to `'unavailable'` — **not** to `'empty'`. | |
+| A1 | On the likes playlist, `snippet.publishedAt` is *when the user liked*, not when the video was published. Check against a like whose date you remember. | **Confirmed as "not the publish time", with a 10% defect.** 0 of 148 pairs matched the video's publish time and the spread ran to ~14 years, so it is a like-shaped timestamp. **But 15 of 148 landed up to 19.27 h *before* the video was published** — impossible for a like. See §5.2a. |
+| A2 | `contentDetails.duration` is ISO-8601 and parses; a livestream returns `P0D`; a long video returns hours. | **Partly.** 148 of 148 matched the ISO-8601 pattern and parsed; **18 were an hour or longer** (e.g. `PT1H20M19S`, `PT7H50M13S`). **`P0D` is NOT confirmed** — this account's likes contain no livestream (`liveBroadcastContent: none` on all 148, `p0dCount: 0`). Keep the `P0D` → `null` rule, but mark it untested against real data. |
+| A3 | `statistics.viewCount`/`likeCount` are **strings**, and are **absent** rather than `"0"` when hidden. | **Confirmed.** `viewCount` was a string 148/148, `likeCount` a string 147/148. **One item omitted `likeCount` entirely rather than sending `"0"`** — the absence case is real and observed. `viewCount` was never absent (0 of 148). |
+| A4 | `statistics.subscriberCount` plus `hiddenSubscriberCount: true` on a channel that hides them. | **Half confirmed.** `subscriberCount` **is a string** (`"19"`). `hiddenSubscriberCount` was `false`, so the hidden → `null` path is still unobserved against real data. |
+| A5 | `videoCategories.list` ids resolve for your region and match the ids your liked videos report. | **Confirmed.** `snippet.country: IN` resolved 31 categories for regionCode `IN`; the liked videos carried 9 distinct ids (1, 10, 20, 22, 23, 24, 25, 27, 28) and **none was unresolved**. |
+| A6 | `subscriptions.list` → `snippet.publishedAt` is *when the user subscribed*. | **Confirmed.** 150 items, all ending in `Z`, zero offsets, spanning 2024-04 to 2026-09. `subscriptions.list` carries no category id, exactly as assumed. |
+| A7 | How many likes a heavy account actually returns in three pages, and whether a `nextPageToken` remains. | **Confirmed, and worse than assumed.** Likes: exactly 150 with a `nextPageToken` still remaining. Subscriptions: exactly 150 with a `nextPageToken` still remaining. **Both collections truncate at the cap on an ordinary account**, so `'truncated'` (D2) is the normal case, not the exception. |
+| A8 | Every timestamp carries a UTC offset and ends in `Z`. | **Confirmed.** `channels`, `subscriptions`, `playlistItems` and `videos` all reported `allEndWithZ: true` with 0 offsetless values, across 446 timestamps. |
+| A9 | `bad-token.json` returns a status and reason that the client maps to `'unavailable'` — **not** to `'empty'`. | **Confirmed.** HTTP **401**; the reason is at **`error.errors[0].reason` = `"authError"`** with `error.status = "UNAUTHENTICATED"` and `error.code = 401`. The reason is nested **under `error`**, which is the exact path the first probe got wrong — the live client must decide on **HTTP status** and read the reason from `error.errors[0].reason`. |
+
+### 5.2a The two defects the recording exposed
+
+**1. A1's 10% tail is physically impossible, and nothing in the current design would notice.**
+
+15 of 148 liked videos carried a `likedAt` **earlier than the video's own publication**, by 0.89 h to 19.27 h,
+with `liveBroadcastContent: none` on all of them (so premieres and livestreams are not the explanation, and the
+affected videos skew long — `PT3H18M15S`, `PT7H50M13S`, `PT7H30M30S`). The field is still overwhelmingly
+like-shaped: 133 pairs were *after* publication with gaps ranging to ~14 years, and **zero** were exactly equal,
+which rules out "it is just the publish time".
+
+Consequence if used blindly: `likedAt` feeds `likeHours`, `lateNightShare` and `recencyLag`. A 19-hour error can
+move a like into or out of the 00:00–05:00 late-night window, and can make `recencyLag` **negative** — "liked a
+video before it existed". The honest fix, pending sign-off (§5.2b), is to accept the field but **refuse to let an
+impossible value pass silently**: keep the item, and count it in a warning so the report can say how many
+timestamps preceded publication rather than quietly folding them in.
+
+**2. `videos.list` silently omits ids it cannot serve, and `RawLikedVideo` cannot represent the result.**
+
+150 ids were requested in 3 batched calls, all HTTP 200, and **148 items came back** — two ids (`Hj0k5EcjbXw`,
+`iayfb2SGR6g`) were dropped by the provider with no error at all. `RawLikedVideo.videoPublishedAt`,
+`title`, `channelId` and `channelTitle` are all required, so an unhydrated like **cannot be expressed in the
+current contract**, and a naive adapter would either crash or fabricate a value. The pending decision (§5.2b) is
+to drop them and report the count.
+
+**Smaller notes, recorded for accuracy.** The first probe run reported `overAnHourCount: 0`; the true figure is
+**18**, so that probe metric was wrong (it never affected the adapter). The account is small — 19 subscribers,
+150 subscriptions, 150 likes, 10 playlists — and its likes span minutes-old uploads to a 14-year-old back
+catalogue, so the recency and obscurity signals will have real spread to work with.
+
+### 5.2b Decisions this recording required — both approved and locked
+
+| # | Decision | Locked choice |
+|---|---|---|
+| R1 | What to do when `likedAt` precedes the video's publication | **Keep the item, add the `like-before-publish` warning code, and count it.** Never silently accept an impossible timestamp; never drop a like for it; never fabricate a clamped value. |
+| R2 | What to do when `videos.list` does not return a requested id | **Drop the like from `likedVideos` and report the dropped count** via the `likes-missing-metadata` warning code. `RawLikedVideo.videoPublishedAt` stays **required** — making it nullable would ripple through `metrics.ts` for 1.3% of items. |
 
 A3, A8 and A9 are the three where a wrong answer produces a *confident* wrong report rather than a degraded
 one. They get the first live calls and a written answer, not an inference.

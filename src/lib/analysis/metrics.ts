@@ -289,6 +289,47 @@ function buildConcentration(activity: SanitizedActivity) {
   };
 }
 
+/**
+ * Subscriptions the user follows but has never liked a video from, measured per channel.
+ *
+ * `subscriptions.list` returns no category, so the category-based divergence in `buildCategories` can only
+ * fire when a subscription carries one — which the live adapter never supplies. This needs nothing beyond the
+ * two channel ids already held, so it works on real data at no extra cost.
+ *
+ * Counts only, deliberately: this block feeds the model prompt and the evidence panel, and channel titles
+ * name the account owner's own subscriptions. `channelKey` is reused so this can never disagree with the
+ * concentration metric about what "the same channel" means.
+ */
+function buildDivergence(activity: SanitizedActivity): SignalSet['divergence'] {
+  const likedChannelKeys = new Set(
+    activity.likes.map((like) => channelKey(like.channelId, like.channelTitle)),
+  );
+  const subscribedChannelKeys = new Set(
+    activity.subscriptions.map((sub) => channelKey(sub.channelId, sub.channelTitle)),
+  );
+
+  // Counted per subscription record, not per distinct channel, so the numerator and denominator stay
+  // consistent with the `counts.subscriptions` the report shows.
+  let deadSubscriptionCount = 0;
+  for (const sub of activity.subscriptions) {
+    if (!likedChannelKeys.has(channelKey(sub.channelId, sub.channelTitle))) deadSubscriptionCount += 1;
+  }
+
+  let likedButNotSubscribedCount = 0;
+  for (const key of likedChannelKeys) {
+    if (!subscribedChannelKeys.has(key)) likedButNotSubscribedCount += 1;
+  }
+
+  return {
+    deadSubscriptionCount,
+    // `ratio` already returns 0 for a zero denominator, so this is never NaN.
+    deadSubscriptionShare: ratio(deadSubscriptionCount, activity.subscriptions.length),
+    likedButNotSubscribedCount,
+    subscriptionDenominator: activity.subscriptions.length,
+    likedChannelDenominator: likedChannelKeys.size,
+  };
+}
+
 export function buildSignalSet(activity: SanitizedActivity, timeZone: string): SignalSet {
   const categories = buildCategories(activity);
   const hours = buildLikeHours(activity, timeZone);
@@ -322,5 +363,6 @@ export function buildSignalSet(activity: SanitizedActivity, timeZone: string): S
     recencyLag: buildRecencyLag(activity),
     velocity: buildVelocity(activity, timeZone),
     concentration: buildConcentration(activity),
+    divergence: buildDivergence(activity),
   };
 }

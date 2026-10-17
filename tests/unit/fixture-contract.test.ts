@@ -97,26 +97,21 @@ describe('timestamps are the shape the parser accepts', () => {
   });
 });
 
-describe('a playlist never reports fewer items than the page that was fetched', () => {
-  // `RawPlaylist.itemVideoIds` is documented as "first page ... if fetched", so a real snapshot can
-  // hold fewer ids than the playlist holds videos. The count must never shrink to the page size.
-  it('prefers the declared count, but takes the fetched page when it is larger', () => {
+describe('a playlist reports the count the API declared, and nothing else', () => {
+  // The adapter does not page a playlist's contents: `playlists.list`'s declared `itemCount` is the only
+  // count there is. It must pass straight through — never inflated, and never shrunk to a page size,
+  // because there is no page. `RawPlaylist` carries no item ids or item titles for the same reason.
+  it('passes the declared count through verbatim', () => {
     const { playlists } = sanitizeActivity({
       playlists: [
-        { playlistId: 'declared', title: 'declared larger', itemCount: 42, itemVideoIds: [], itemTitles: [] },
-        {
-          playlistId: 'fetched',
-          title: 'page larger',
-          itemCount: 1,
-          itemVideoIds: ['a', 'b', 'c'],
-          itemTitles: ['A', 'B', 'C'],
-        },
+        { playlistId: 'big', title: 'declared', itemCount: 42 },
+        { playlistId: 'one', title: 'also declared', itemCount: 1 },
       ],
     });
 
     expect(playlists.map((playlist) => [playlist.playlistId, playlist.itemCount])).toEqual([
-      ['declared', 42],
-      ['fetched', 3],
+      ['big', 42],
+      ['one', 1],
     ]);
   });
 });

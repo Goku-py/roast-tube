@@ -26,12 +26,12 @@ const demoLabel = (fixture: SyntheticFixture): DemoLabel => ({
   note: fixture.notes,
 });
 
-/** Raw video and playlist item titles: the content itself, and the thing that must never leak. */
+/** Raw video titles and playlist names: the content itself, and the thing that must never leak. */
 function rawTitles(activity: RawActivity): string[] {
   const { likedVideos, playlists } = activity;
   return [
     ...likedVideos.map((video) => video.title),
-    ...playlists.flatMap((playlist) => playlist.itemTitles),
+    ...playlists.map((playlist) => playlist.title),
   ].filter((value) => value.length > 0);
 }
 
@@ -41,7 +41,7 @@ function rawRecords(activity: RawActivity): string[] {
   return [
     ...rawTitles(activity),
     ...likedVideos.map((video) => video.videoId),
-    ...playlists.flatMap((playlist) => playlist.itemVideoIds),
+    ...playlists.map((playlist) => playlist.playlistId),
   ].filter((value) => value.length > 0);
 }
 

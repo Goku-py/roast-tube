@@ -21,7 +21,15 @@ export type DataSourceKey =
   | 'videos'
   | 'videoCategories';
 
-export type DataSourceStatus = 'ok' | 'empty' | 'unavailable';
+/**
+ * `ok` — the collection was read and returned items.
+ * `empty` — the collection was read and is genuinely empty.
+ * `unavailable` — the read FAILED. Never render this as "you have nothing".
+ * `truncated` — the read succeeded and stopped at our own page cap, so there may be more. Measured
+ *   against a real account on 2026-10-17: subscriptions and liked videos each returned exactly 150
+ *   items with a `nextPageToken` still remaining, so this is the normal case rather than an edge one.
+ */
+export type DataSourceStatus = 'ok' | 'empty' | 'unavailable' | 'truncated';
 
 export interface DataSourceReport {
   source: DataSourceKey;
@@ -75,10 +83,15 @@ export interface RawSubscription {
 export interface RawPlaylist {
   playlistId: string;
   title: string;
+  /**
+   * `playlists.list` -> `contentDetails.itemCount`: the total the playlist declares.
+   *
+   * This is deliberately the only count on this type. It previously also carried `itemVideoIds` and
+   * `itemTitles` ("first page ... if fetched"), which no fixture ever populated and nothing ever read —
+   * and the adapter does not page a playlist's contents, because the only thing that would need them
+   * was those fields.
+   */
   itemCount: number;
-  /** First page of item video ids, if fetched. */
-  itemVideoIds: string[];
-  itemTitles: string[];
 }
 
 export interface RawActivity {
@@ -222,6 +235,27 @@ export interface SignalSet {
     topChannelShare: number;
     herfindahl: number;
   };
+  /**
+   * Subscription-versus-attention divergence, measured **per channel**.
+   *
+   * `subscriptions.list` returns no category, so the category-based `CategorySignal.divergence` can only
+   * fire when `RawSubscription.categoryId` is populated — which the live adapter never does. These counts
+   * need nothing beyond the two channel ids we already hold, so they work on real data at zero extra cost.
+   *
+   * Counts only, deliberately: this block feeds the model prompt and the evidence panel, and channel titles
+   * name the account owner's own subscriptions.
+   */
+  divergence: {
+    /** Subscriptions with no liked video from that channel anywhere in the read. */
+    deadSubscriptionCount: number;
+    /** `deadSubscriptionCount / subscriptionDenominator`. 0 when there are no subscriptions. */
+    deadSubscriptionShare: number;
+    /** Liked videos whose channel the user is not subscribed to. The mirror image, for contrast. */
+    likedButNotSubscribedCount: number;
+    /** Denominators actually used, so a share can never be quoted against the wrong total. */
+    subscriptionDenominator: number;
+    likedChannelDenominator: number;
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -316,6 +350,19 @@ export type AnalysisWarningCode =
   | 'invalid-view-count'
   | 'future-timestamp'
   | 'likes-may-be-incomplete'
+  /**
+   * A like carried a timestamp *earlier* than the video's own publication — impossible for a like.
+   * Measured on a real account (2026-10-17): 15 of 148 pairs, by 0.89 h to 19.27 h, with none of them a
+   * livestream or premiere. The item is kept, because it is real data and the field is overwhelmingly
+   * like-shaped; the count is surfaced so an impossible value is never folded in silently.
+   */
+  | 'like-before-publish'
+  /**
+   * `videos.list` did not return a metadata record for a liked video, across every batch, with no error.
+   * Measured on the same account: 2 of 150 ids. Those likes are dropped, because `RawLikedVideo`'s
+   * hydrated fields are required and inventing one would fabricate evidence.
+   */
+  | 'likes-missing-metadata'
   | 'sparse-data';
 
 export interface AnalysisWarning {

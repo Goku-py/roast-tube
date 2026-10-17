@@ -38,7 +38,6 @@ export interface SanitizedPlaylist {
   playlistId: string;
   title: string;
   itemCount: number;
-  itemTitles: string[];
 }
 
 export interface SanitizedActivity {
@@ -71,11 +70,6 @@ function asString(value: unknown): string {
 function asNonEmptyString(value: unknown): string | null {
   const s = asString(value);
   return s.length > 0 ? s : null;
-}
-
-function asStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.map(asString).filter((s) => s.length > 0);
 }
 
 /**
@@ -162,7 +156,12 @@ function coerceSources(
       if (!VALID_SOURCES.includes(source)) return null;
       const rawStatus = asString(record['status']);
       const status: DataSourceStatus =
-        rawStatus === 'ok' || rawStatus === 'empty' || rawStatus === 'unavailable' ? rawStatus : 'ok';
+        rawStatus === 'ok' ||
+        rawStatus === 'empty' ||
+        rawStatus === 'unavailable' ||
+        rawStatus === 'truncated'
+          ? rawStatus
+          : 'ok';
       return { source, status, itemCount: asCount(record['itemCount'], 0) } satisfies DataSourceReport;
     })
     .filter((entry): entry is DataSourceReport => entry !== null);
@@ -315,14 +314,12 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
     if (seenPlaylistIds.has(playlistId)) continue;
     seenPlaylistIds.add(playlistId);
 
-    const itemTitles = asStringArray(record['itemTitles']);
-    const itemVideoIds = asStringArray(record['itemVideoIds']);
     playlists.push({
       playlistId,
       title: asString(record['title']),
-      // `itemCount` is the only count the API reports; prefer it, but never exceed what we saw.
-      itemCount: Math.max(asCount(record['itemCount'], 0), itemVideoIds.length, itemTitles.length),
-      itemTitles,
+      // `itemCount` is the only count the API reports, and the adapter does not page playlist contents,
+      // so the declared total is passed through verbatim — never inflated, never shrunk to a page size.
+      itemCount: asCount(record['itemCount'], 0),
     });
   }
 

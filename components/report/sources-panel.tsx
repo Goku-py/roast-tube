@@ -4,6 +4,12 @@ const STATUS_TONE: Record<string, string> = {
   ok: 'text-ink',
   empty: 'text-muted',
   unavailable: 'text-vermilion-ink',
+  truncated: 'text-muted',
+};
+
+/** `truncated` is a caveat, not a failure: the read worked and stopped at our own page cap. */
+const STATUS_LABEL: Record<string, string> = {
+  truncated: 'partial',
 };
 
 /**
@@ -74,7 +80,7 @@ export function SourcesPanel({
                 <tr key={source.source} className="border-b border-rule">
                   <td className="py-2 text-ink">{source.source}</td>
                   <td className={`py-2 ${STATUS_TONE[source.status] ?? 'text-muted'}`}>
-                    {source.status}
+                    {STATUS_LABEL[source.status] ?? source.status}
                   </td>
                   <td className="num py-2 text-right text-muted">{source.itemCount}</td>
                 </tr>

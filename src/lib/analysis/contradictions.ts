@@ -30,6 +30,9 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
   };
 
   // -- subscribe/like divergence, per category ------------------------------
+  // shortcut: dormant on live data. `subscriptions.list` returns no category and the adapter never
+  // resolves one, so `RawSubscription.categoryId` is always null and this loop only fires on synthetic
+  // input. Upgrade when subscriptions can be categorised, e.g. by batching channels.list for the ids.
   for (const category of signalSet.categories) {
     // The comparison needs a liked side to compare against, and the uncategorised bucket is a gap
     // in the data rather than a category the user follows. Neither can support a claim.
@@ -54,6 +57,31 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
         evidenceIds.divergence(category.categoryId),
         evidenceIds.category(category.categoryId),
       ],
+    });
+  }
+
+  // -- subscribe/like divergence, per channel -------------------------------
+  // Unlike the category rule above, this needs no category id — both channel ids are already in the
+  // payload — so it works on live data at no extra API cost. It needs a liked side for the same reason
+  // the category rule does: with no likes at all, "every subscription is dead" is an empty collection,
+  // not a contradiction.
+  if (
+    totalLikes > 0 &&
+    signalSet.divergence.deadSubscriptionCount >= T.deadSubscriptionMinCount &&
+    signalSet.divergence.deadSubscriptionShare >= T.deadSubscriptionMinShare
+  ) {
+    const { deadSubscriptionCount, subscriptionDenominator, likedButNotSubscribedCount } =
+      signalSet.divergence;
+    push({
+      id: 'flag:divergence:dead-subscriptions',
+      title: 'You follow far more channels than you like anything from',
+      detail:
+        `${fmt(deadSubscriptionCount)} of the ${fmt(subscriptionDenominator)} channels you subscribe to ` +
+        `have never had a video you liked, and ${fmt(likedButNotSubscribedCount)} channels you do like ` +
+        `videos from you never subscribed to. That is ` +
+        `${pct(deadSubscriptionCount, subscriptionDenominator)}% of your subscriptions sitting there ` +
+        `doing nothing.`,
+      evidenceIds: [evidenceIds.deadSubscriptions()],
     });
   }
 

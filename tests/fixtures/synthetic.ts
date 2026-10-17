@@ -168,9 +168,9 @@ const FIXTURE_A: SyntheticFixture = {
     likedVideos: A_LIKES,
     subscriptions: A_SUBS,
     playlists: [
-      { playlistId: 'pl1', title: 'Collecting, Not Building', itemCount: 42, itemVideoIds: [], itemTitles: [] },
-      { playlistId: 'pl2', title: 'Rust', itemCount: 18, itemVideoIds: [], itemTitles: [] },
-      { playlistId: 'pl3', title: 'Actually Useful', itemCount: 7, itemVideoIds: [], itemTitles: [] },
+      { playlistId: 'pl1', title: 'Collecting, Not Building', itemCount: 42 },
+      { playlistId: 'pl2', title: 'Rust', itemCount: 18 },
+      { playlistId: 'pl3', title: 'Actually Useful', itemCount: 7 },
     ],
     categoryNames: CATEGORY_NAMES,
     fetchedAt: utc(2025, 6, 1, 12),

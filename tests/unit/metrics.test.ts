@@ -263,6 +263,7 @@ describe('fixture-level expectations', () => {
     const result = run(A);
     expect(result.redFlags.map((f) => f.id)).toEqual([
       'flag:divergence:27',
+      'flag:divergence:dead-subscriptions',
       'flag:tutorial-hoard',
       'flag:late-night',
       'flag:short-form',
@@ -277,7 +278,11 @@ describe('fixture-level expectations', () => {
 
   it('reports the ranked-menace profile', () => {
     const result = run(B);
-    expect(result.redFlags.map((f) => f.id)).toEqual(['flag:concentration', 'flag:category-tunnel:20']);
+    expect(result.redFlags.map((f) => f.id)).toEqual([
+      'flag:divergence:dead-subscriptions',
+      'flag:concentration',
+      'flag:category-tunnel:20',
+    ]);
     expect(result.archetype.id).toBe('ranked-menace');
     expect(result.score.score).toBe(19);
     expect(result.archetypeRunnersUp[0]?.id).toBe('comfort-loop');
@@ -294,7 +299,10 @@ describe('fixture-level expectations', () => {
 
   it('reports the burst-subscriber profile', () => {
     const result = run(D);
-    expect(result.redFlags.map((f) => f.id)).toEqual(['flag:velocity-spike']);
+    expect(result.redFlags.map((f) => f.id)).toEqual([
+      'flag:divergence:dead-subscriptions',
+      'flag:velocity-spike',
+    ]);
     expect(result.archetype.id).toBe('hype-cycle-hostage');
     expect(result.archetype.score).toBeCloseTo(0.85, 4);
     expect(result.score.score).toBe(21);
