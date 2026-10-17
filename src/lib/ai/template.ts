@@ -42,7 +42,7 @@ export function templateSections(analysis: AnalysisResult): RoastProse {
     : {
         // The first measured fact, in the fixed order the evidence layer emits. Deterministic, and
         // deliberately the plainest possible reading rather than a clever one.
-        text: `The behaviour behind that label: ${firstFactText(facts)}.`,
+        text: `What sits behind that label: ${firstFactText(facts)}.`,
         evidenceIds: facts[0] === undefined ? citationOr(countsCitation, analysis) : [facts[0].id],
       };
 
@@ -50,7 +50,7 @@ export function templateSections(analysis: AnalysisResult): RoastProse {
     facts.length === 0
       ? [
           {
-            text: 'Every specific signal in this snapshot was empty, so there is nothing particular to say about the collection yet.',
+            text: 'Nothing in this snapshot gave us anything specific to point at, so there is not much to say about the collection yet.',
             evidenceIds: citationOr(countsCitation, analysis),
           },
         ]

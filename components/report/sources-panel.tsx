@@ -9,6 +9,9 @@ const STATUS_TONE: Record<string, string> = {
 
 /** `truncated` is a caveat, not a failure: the read worked and stopped at our own page cap. */
 const STATUS_LABEL: Record<string, string> = {
+  ok: 'read fine',
+  empty: 'nothing there',
+  unavailable: "couldn't be read",
   truncated: 'partial',
 };
 
@@ -41,9 +44,9 @@ export function SourcesPanel({
           { term: 'Subscriptions', value: counts.subscriptions },
           { term: 'Playlists', value: counts.playlists },
           { term: 'Items in playlists', value: counts.playlistItems },
-          { term: 'Distinct channels', value: counts.distinctLikedChannels },
-          { term: 'Distinct categories', value: counts.distinctCategories },
-          { term: 'Total items', value: counts.total },
+          { term: 'Different channels', value: counts.distinctLikedChannels },
+          { term: 'Different categories', value: counts.distinctCategories },
+          { term: 'Everything together', value: counts.total },
           { term: 'Time zone', value: timeZone },
         ].map((stat) => (
           <div key={stat.term} className="min-w-0 rounded-xl bg-paper-2 p-4">
@@ -96,17 +99,17 @@ export function SourcesPanel({
           <li>
             YouTube does not expose viewing history or time spent to any app. This report is built from
             what you collected — likes, saved playlists, subscriptions — and never claims what was
-            opened, finished or how long anything took.
+            opened, how far it got, or how long anything took.
           </li>
           <li>
-            The liked-videos collection can return fewer items than the account holds, so counts
-            describe what the collection exposed rather than the whole account.
+            The liked-videos list can come back smaller than the account really is, so these counts
+            describe what that collection showed us, not the whole account.
           </li>
           {warnings.map((warning) => (
             <li key={warning.code}>
               <span className="num text-vermilion-ink">{warning.code}</span> — {warning.message}
               {warning.affected > 0 && (
-                <span className="text-muted"> ({warning.affected} affected)</span>
+                <span className="text-muted"> ({warning.affected} items)</span>
               )}
             </li>
           ))}

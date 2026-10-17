@@ -199,13 +199,13 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
 
     const videoId = asNonEmptyString(record['videoId']);
     if (!videoId) {
-      warnings.add('missing-liked-video-id', 'A liked-video record had no video id and was skipped.', 1);
+      warnings.add('missing-liked-video-id', 'One liked video arrived with no id, so it was skipped.', 1);
       continue;
     }
     if (seenVideoIds.has(videoId)) {
       warnings.add(
         'duplicate-liked-video',
-        'The same liked video appeared more than once; only the first occurrence was used.',
+        'The same liked video showed up twice; we counted it once.',
         1,
       );
       continue;
@@ -214,14 +214,14 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
 
     const categoryId = asNonEmptyString(record['categoryId']);
     if (!categoryId) {
-      warnings.add('missing-category', 'Some liked videos had no resolvable category.', 1);
+      warnings.add('missing-category', 'Some liked videos had no category we could read, so they went into the Uncategorised pile.', 1);
     }
 
     const likedAtMs = parseDateMs(record['likedAt']);
     if (likedAtMs === null) {
       warnings.add(
         'invalid-liked-date',
-        'Some liked videos had an unreadable like date and were excluded from timing metrics.',
+        'Some liked videos had a like date we could not read, so they were left out of the timing counts.',
         1,
       );
     }
@@ -230,7 +230,7 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
     if (videoPublishedAtMs === null) {
       warnings.add(
         'invalid-video-date',
-        'Some liked videos had an unreadable publish date and were excluded from recency metrics.',
+        'Some liked videos had a publish date we could not read, so they were left out of the age counts.',
         1,
       );
     }
@@ -238,13 +238,13 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
     const rawDuration = record['durationSeconds'];
     const durationSeconds = rawDuration === null || rawDuration === undefined ? null : asOptionalCount(rawDuration);
     if (rawDuration !== null && rawDuration !== undefined && durationSeconds === null) {
-      warnings.add('invalid-duration', 'Some liked videos had an invalid duration.', 1);
+      warnings.add('invalid-duration', 'Some liked videos had a length we could not read.', 1);
     }
 
     const rawViews = record['viewCount'];
     const viewCount = rawViews === null || rawViews === undefined ? null : asOptionalCount(rawViews);
     if (rawViews !== null && rawViews !== undefined && viewCount === null) {
-      warnings.add('invalid-view-count', 'Some liked videos had an invalid view count.', 1);
+      warnings.add('invalid-view-count', 'Some liked videos had a view count we could not read.', 1);
     }
 
     likes.push({
@@ -269,13 +269,13 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
 
     const subChannelId = asNonEmptyString(record['channelId']);
     if (!subChannelId) {
-      warnings.add('missing-subscription-id', 'A subscription record had no channel id and was skipped.', 1);
+      warnings.add('missing-subscription-id', 'One subscription arrived with no channel id, so it was skipped.', 1);
       continue;
     }
     if (seenChannelIds.has(subChannelId)) {
       warnings.add(
         'duplicate-subscription',
-        'The same channel appeared more than once in subscriptions; only the first was used.',
+        'The same channel showed up twice in your subscriptions; we counted it once.',
         1,
       );
       continue;
@@ -286,7 +286,7 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
     if (subscribedAtMs === null) {
       warnings.add(
         'invalid-subscribed-date',
-        'Some subscriptions had an unreadable subscribe date and were excluded from velocity metrics.',
+        'Some subscriptions had a date we could not read, so they were left out of the subscription timing.',
         1,
       );
     }
@@ -308,7 +308,7 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
 
     const playlistId = asNonEmptyString(record['playlistId']);
     if (!playlistId) {
-      warnings.add('missing-playlist-id', 'A playlist record had no playlist id and was skipped.', 1);
+      warnings.add('missing-playlist-id', 'One playlist arrived with no id, so it was skipped.', 1);
       continue;
     }
     if (seenPlaylistIds.has(playlistId)) continue;
@@ -339,7 +339,7 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
   if (fetchedAtMs === null) {
     warnings.add(
       'invalid-fetched-at',
-      'The snapshot timestamp was unreadable; provenance fields will be empty.',
+      'We could not read when this snapshot was taken, so its timestamp is missing.',
       0,
     );
   }
@@ -362,7 +362,7 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
   if (futureCount > 0) {
     warnings.add(
       'future-timestamp',
-      'Some records were timestamped after the snapshot was taken, which should not be possible.',
+      'Some records are dated after the snapshot itself was taken, which should not be possible.',
       futureCount,
     );
   }

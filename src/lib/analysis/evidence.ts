@@ -50,9 +50,9 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
     id: evidenceIds.counts(),
     kind: 'volume',
     label:
-      `Snapshot contains ${fmt(totalLikes)} liked videos, ${fmt(totalSubs)} subscriptions ` +
-      `and ${fmt(counts.playlists)} playlists (${fmt(counts.playlistItems)} playlist items, ` +
-      `${fmt(counts.distinctLikedChannels)} distinct channels).`,
+      `Altogether: ${fmt(totalLikes)} liked videos, ${fmt(totalSubs)} subscriptions and ` +
+      `${fmt(counts.playlists)} playlists (${fmt(counts.playlistItems)} items saved in those playlists, ` +
+      `across ${fmt(counts.distinctLikedChannels)} different channels).`,
     value: counts.total,
   });
 
@@ -61,9 +61,9 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.category(category.categoryId),
       kind: 'category',
       label:
-        `${category.categoryName}: ${fmt(category.likedCount)} of ${fmt(totalLikes)} liked videos ` +
-        `(${pct(category.likedCount, totalLikes)}%) and ${fmt(category.subscribedCount)} of ` +
-        `${fmt(totalSubs)} subscribed channels (${pct(category.subscribedCount, totalSubs)}%).`,
+        `${category.categoryName}: ${fmt(category.likedCount)} of your ${fmt(totalLikes)} liked videos ` +
+        `(${pct(category.likedCount, totalLikes)}%) and ${fmt(category.subscribedCount)} of the ` +
+        `${fmt(totalSubs)} channels you follow (${pct(category.subscribedCount, totalSubs)}%).`,
       value: category.likedCount,
     });
   }
@@ -79,8 +79,8 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.divergence(category.categoryId),
       kind: 'divergence',
       label:
-        `${category.categoryName} accounts for ${pct(category.subscribedCount, totalSubs)}% of ` +
-        `subscriptions but ${pct(category.likedCount, totalLikes)}% of liked videos.`,
+        `${category.categoryName} makes up ${pct(category.subscribedCount, totalSubs)}% of the ` +
+        `channels you follow, but ${pct(category.likedCount, totalLikes)}% of your liked videos.`,
       value: category.divergence,
     });
   }
@@ -91,9 +91,9 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.keyword(bucket.id),
       kind: 'keyword',
       label:
-        `Titles mentioning ${bucket.label}: ${fmt(bucket.likedMatchCount)} of ${fmt(totalLikes)} ` +
-        `liked videos (${pct(bucket.likedMatchCount, totalLikes)}%); ` +
-        `${fmt(bucket.subscribedMatchCount)} of ${fmt(totalSubs)} subscribed channels match ` +
+        `Titles mentioning ${bucket.label}: ${fmt(bucket.likedMatchCount)} of your ` +
+        `${fmt(totalLikes)} liked videos (${pct(bucket.likedMatchCount, totalLikes)}%), and ` +
+        `${fmt(bucket.subscribedMatchCount)} of the ${fmt(totalSubs)} channels you follow ` +
         `(${pct(bucket.subscribedMatchCount, totalSubs)}%).`,
       value: bucket.likedMatchCount,
     });
@@ -108,8 +108,8 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.lateNight(),
       kind: 'timing',
       label:
-        `${fmt(lateNightCount)} of ${fmt(likedWithDates)} dated liked videos ` +
-        `(${pct(lateNightCount, likedWithDates)}%) were liked between midnight and 5am local time ` +
+        `${fmt(lateNightCount)} of the ${fmt(likedWithDates)} liked videos with a timestamp ` +
+        `(${pct(lateNightCount, likedWithDates)}%) were liked between midnight and 5am, local time ` +
         `in ${signalSet.timeZone}.`,
       value: lateNightCount,
     });
@@ -122,8 +122,8 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
         id: evidenceIds.peakHour(),
         kind: 'timing',
         label:
-          `The busiest local hour for likes is ${hourLabel(hour.hour)}, with ` +
-          `${fmt(hour.count)} liked videos (${pct(hour.count, likedWithDates)}%).`,
+          `Your busiest hour for liking is ${hourLabel(hour.hour)}: ${pct(hour.count, likedWithDates)}% ` +
+          `of your timed likes land there (${fmt(hour.count)} liked videos).`,
         value: hour.count,
       });
     }
@@ -134,9 +134,9 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.shortForm(),
       kind: 'duration',
       label:
-        `${fmt(signalSet.shortForm.count)} of ${fmt(signalSet.shortForm.denominator)} liked videos ` +
-        `with a known duration (${pct(signalSet.shortForm.count, signalSet.shortForm.denominator)}%) ` +
-        `are under ${signalSet.shortForm.thresholdSeconds} seconds.`,
+        `${fmt(signalSet.shortForm.count)} of the ${fmt(signalSet.shortForm.denominator)} liked videos ` +
+        `with a known length (${pct(signalSet.shortForm.count, signalSet.shortForm.denominator)}%) ` +
+        `run under ${signalSet.shortForm.thresholdSeconds} seconds.`,
       value: signalSet.shortForm.count,
     });
   }
@@ -146,10 +146,10 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.obscurity(),
       kind: 'obscurity',
       label:
-        `${fmt(signalSet.obscurity.countUnderThreshold)} of ` +
-        `${fmt(signalSet.obscurity.denominator)} liked videos with a known view count ` +
+        `${fmt(signalSet.obscurity.countUnderThreshold)} of the ` +
+        `${fmt(signalSet.obscurity.denominator)} liked videos with a view count ` +
         `(${pct(signalSet.obscurity.countUnderThreshold, signalSet.obscurity.denominator)}%) have ` +
-        `under ${fmt(signalSet.obscurity.threshold)} views. Median view count of liked videos: ` +
+        `under ${fmt(signalSet.obscurity.threshold)} views — a typical liked video has ` +
         `${fmt(signalSet.obscurity.medianViewCount ?? 0)}.`,
       value: signalSet.obscurity.countUnderThreshold,
     });
@@ -163,7 +163,7 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
         `${fmt(signalSet.recencyLag.countOlderThanYear)} of ` +
         `${fmt(signalSet.recencyLag.denominator)} liked videos ` +
         `(${pct(signalSet.recencyLag.countOlderThanYear, signalSet.recencyLag.denominator)}%) were ` +
-        `already over a year old at the time they were liked.`,
+        `already more than a year old on the day you liked them.`,
       value: signalSet.recencyLag.countOlderThanYear,
     });
   }
@@ -173,17 +173,16 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.velocity24h(),
       kind: 'velocity',
       label:
-        `The busiest single 24-hour window contains ${fmt(signalSet.velocity.maxIn24h)} new ` +
-        `subscriptions; the busiest 7-day window contains ` +
-        `${fmt(signalSet.velocity.maxIn7d)}.`,
+        `Your busiest 24-hour stretch added ${fmt(signalSet.velocity.maxIn24h)} new subscriptions, ` +
+        `and your busiest week added ${fmt(signalSet.velocity.maxIn7d)}.`,
       value: signalSet.velocity.maxIn24h,
     });
     evidence.push({
       id: evidenceIds.velocity7d(),
       kind: 'velocity',
       label:
-        `Subscriptions span ${fmt(signalSet.velocity.spanDays)} days across ` +
-        `${fmt(signalSet.velocity.activeDays)} distinct local days.`,
+        `Subscriptions span ${fmt(signalSet.velocity.spanDays)} days, and you subscribed on ` +
+        `${fmt(signalSet.velocity.activeDays)} of them.`,
       value: signalSet.velocity.maxIn7d,
     });
   }
@@ -197,8 +196,8 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       kind: 'divergence',
       label:
         `${fmt(signalSet.divergence.deadSubscriptionCount)} of the ` +
-        `${fmt(signalSet.divergence.subscriptionDenominator)} channels you subscribe to have never ` +
-        `had a video you liked.`,
+        `${fmt(signalSet.divergence.subscriptionDenominator)} channels you follow have never made a ` +
+        `video you liked.`,
       value: signalSet.divergence.deadSubscriptionShare,
     });
   }
@@ -209,8 +208,8 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.topChannel(),
       kind: 'concentration',
       label:
-        `${top.channelTitle} accounts for ${fmt(Math.round(signalSet.concentration.topChannelShare * totalLikes))} ` +
-        `of ${fmt(totalLikes)} liked videos ` +
+        `${top.channelTitle} alone supplies ${fmt(Math.round(signalSet.concentration.topChannelShare * totalLikes))} ` +
+        `of your ${fmt(totalLikes)} liked videos ` +
         `(${pct(signalSet.concentration.topChannelShare * totalLikes, totalLikes)}%).`,
       value: signalSet.concentration.topChannelShare,
     });

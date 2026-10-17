@@ -93,8 +93,8 @@ export async function collectActivity({
     warnings.push({
       code: 'likes-missing-metadata',
       message:
-        `YouTube returned no metadata for ${likes.droppedForMissingMetadata} of the videos you liked, ` +
-        `so they were left out of the analysis rather than given details we were never sent.`,
+        `YouTube sent back no details at all for ${likes.droppedForMissingMetadata} of the videos you ` +
+        `liked, so they were left out rather than given facts we were never sent.`,
       affected: likes.droppedForMissingMetadata,
     });
   }
@@ -103,8 +103,8 @@ export async function collectActivity({
     warnings.push({
       code: 'like-before-publish',
       message:
-        `${likes.likesBeforePublish} likes carry a timestamp earlier than the video's publish date, ` +
-        `which is what YouTube reported. They are counted where they landed rather than adjusted.`,
+        `${likes.likesBeforePublish} likes are dated before the video was even published, which is ` +
+        `what YouTube reported. They are counted where they landed rather than moved.`,
       affected: likes.likesBeforePublish,
     });
   }

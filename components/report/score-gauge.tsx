@@ -8,14 +8,14 @@ import type { ReportPayload } from '@/lib/report/payload';
  */
 function bandFor(score: number): string {
   if (score <= 33) return 'Mild';
-  if (score <= 66) return 'Notable';
-  return 'Severe';
+  if (score <= 66) return 'Moderate';
+  return 'Serious';
 }
 
 const BAND_SCALE = [
   { range: '0–33', label: 'Mild' },
-  { range: '34–66', label: 'Notable' },
-  { range: '67–100', label: 'Severe' },
+  { range: '34–66', label: 'Moderate' },
+  { range: '67–100', label: 'Serious' },
 ];
 
 export function ScoreGauge({
@@ -76,8 +76,11 @@ export function ScoreGauge({
 
       <details className="mt-8 border-t border-rule pt-4">
         <summary className="eyebrow transition-colors hover:text-vermilion-ink">
-          How that number is built ({components.length} weighted components)
+          Where that number comes from
         </summary>
+        <p className="mt-3 max-w-2xl text-meta leading-relaxed text-muted">
+          Every habit below nudges the score up a little, by however much it is worth.
+        </p>
         <ul className="mt-5 max-w-3xl">
           {components.map((component) => (
             <li
@@ -86,10 +89,10 @@ export function ScoreGauge({
             >
               <span className="text-meta text-ink-2">
                 {component.label}
-                <span className="text-muted"> · weight {Math.round(component.weight * 100)}%</span>
+                <span className="text-muted"> · worth {Math.round(component.weight * 100)}% of the score</span>
               </span>
               <span className="num text-meta text-muted">
-                raw {component.raw} → {component.normalized.toFixed(2)}
+                measured {component.raw}, scaled {component.normalized.toFixed(2)}
               </span>
               <span className="col-span-2 mt-1.5 block h-1 w-full bg-paper-2" aria-hidden="true">
                 <span

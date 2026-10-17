@@ -13,8 +13,8 @@ import { analyze } from '../../src/lib/analysis/index';
 import { renderTemplateRoast } from '../../src/lib/ai/template';
 import { buildReportPayload, SCORE_COMPONENT_LABELS } from '../../src/lib/report/payload';
 import type { DemoLabel, ReportPayload } from '../../src/lib/report/payload';
-import { DEMO_FIXTURES, runDemoReport } from '../../src/lib/report/demo';
-import { FIXTURES_BY_NAME } from '../fixtures/synthetic';
+import { runLibraryReport } from '../../src/lib/report/library';
+import { FIXTURES, FIXTURES_BY_NAME } from '../fixtures/synthetic';
 import type { SyntheticFixture } from '../fixtures/synthetic';
 import type { RawActivity } from '../../src/lib/analysis/types';
 
@@ -127,25 +127,25 @@ function analysisScore(fixture: SyntheticFixture): number {
 }
 
 describe('no synthetic fixture leaks a raw YouTube record into the payload', () => {
-  it.each(DEMO_FIXTURES.map((demo) => demo.key))('%s', async (key) => {
-    const demo = DEMO_FIXTURES.find((entry) => entry.key === key);
-    expect(demo).toBeDefined();
-    if (demo === undefined) return;
+  it.each(FIXTURES.map((fixture) => fixture.name))('%s', async (name) => {
+    const fixture = FIXTURES.find((entry) => entry.name === name);
+    expect(fixture).toBeDefined();
+    if (fixture === undefined) return;
 
-    const payload = await runDemoReport(demo);
+    const payload = await runLibraryReport(fixture.activity, fixture.timeZone);
     const serialised = JSON.stringify(payload);
-    const selfTitle = demo.activity.channel?.title;
+    const selfTitle = fixture.activity.channel?.title;
 
-    // Titles are checked against everything, including the demo copy.
-    const leakedTitles = rawTitles(demo.activity).filter((record) => serialised.includes(record));
-    expect(leakedTitles, `raw titles in the payload for ${key}`).toEqual([]);
+    // Titles are checked against everything, including the report's own copy.
+    const leakedTitles = rawTitles(fixture.activity).filter((record) => serialised.includes(record));
+    expect(leakedTitles, `raw titles in the payload for ${name}`).toEqual([]);
 
-    // Identifiers are checked against the report itself. `demo.note` is our own fixture-authored
-    // documentation — already labelled `provenance: 'synthetic'` above — and a fixture is allowed to
-    // name its own synthetic ids while explaining what it exercises.
+    // Identifiers are checked against the report itself. `demo.note` is our own copy — the live
+    // label, now that the pipeline labels every report `provenance: 'live'` — and the report is
+    // allowed to say what it is without naming a record from the library.
     const reportBranch = JSON.stringify({ ...payload, demo: null });
-    const leakedIds = rawRecords(demo.activity).filter((record) => reportBranch.includes(record));
-    expect(leakedIds, `raw records in the report for ${key}`).toEqual([]);
+    const leakedIds = rawRecords(fixture.activity).filter((record) => reportBranch.includes(record));
+    expect(leakedIds, `raw records in the report for ${name}`).toEqual([]);
 
     if (selfTitle !== undefined) {
       expect(serialised).not.toContain(selfTitle);

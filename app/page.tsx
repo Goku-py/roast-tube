@@ -1,17 +1,20 @@
 import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { DemoAction } from '@/components/demo-action';
+import { LiveRoast } from '@/components/live-roast';
 import { readAuthConfig } from '@/lib/auth/config';
 import { SESSION_COOKIE_NAME, isSessionExpired, openSession } from '@/lib/auth/session';
-import { DEFAULT_DEMO_KEY, DEMO_FIXTURES } from '@/lib/report/demo';
 
 /**
  * The landing page.
  *
- * A product page rather than a broadsheet: white cards on a light canvas, one accent, and the
- * sample-library picker as the primary action. The claims are the product, so every one of them
- * still says what RoastTube does and does not know — the sample numbers are labelled invented, the
- * unbuilt door is labelled unbuilt, and nothing pretends to have read a real account.
+ * A product page rather than a broadsheet: white cards on a light canvas, one accent, and the live
+ * scan as the primary action. The product is live-only, so the page refuses to dress up a sample
+ * library as a substitute — there is no fixture to click and no invented number anywhere on it, and
+ * the door that cannot open yet is labelled shut rather than offered and then failing.
+ *
+ * What the page promises about the report stays exactly as it was: read-only access, a score
+ * computed before anything is written, and no claim about viewing history or time spent, because
+ * YouTube exposes neither.
  */
 
 const NAV = [
@@ -60,7 +63,7 @@ const CONTENTS = [
 const FAQ = [
   {
     q: 'Is this reading my real YouTube account?',
-    a: 'No. This build connects to nothing. Every library you can pick is invented in advance, carries a synthetic label, and the report says so on its face. Nothing in this page talks to Google.',
+    a: 'Yes, once you connect it. The scan reads the likes, saved playlists and subscriptions your own account returns over read-only access, and those counts are the report. Nothing is read before you connect, and no library is invented for you to click instead.',
   },
   {
     q: 'Then what is the score actually made of?',
@@ -71,29 +74,16 @@ const FAQ = [
     a: 'Because a roast that invents a number is just a liar with a thesaurus. Every factual line points at evidence that was computed from the library first. If the evidence is not there, the line is not written.',
   },
   {
-    q: 'What happens when the real door opens?',
-    a: 'The Connect door below stays shut until the Google Cloud project behind it clears review. It is marked "not installed" rather than dressed up as a button that does something, because it does nothing yet.',
+    q: 'I do not have an allowed Google account. What can I do here?',
+    a: 'Then there is nothing to scan yet. A live report reads an account the maintainer has added as a test user on the Google Cloud project behind this deployment, so the scan asks you to connect before it can start. There is no sample library to stand in for it.',
   },
 ] as const;
 
 const PROMISES = [
   'No clinical framing. The target is always the shelf, never the person.',
   'Citations that do not exist are rejected before anything renders.',
-  'Synthetic libraries are labelled as synthetic everywhere they appear.',
+  'Nothing is read from your account until you connect it yourself.',
 ] as const;
-
-const SPECIMEN = {
-  band: 'Severe',
-  score: 68,
-  archetype: 'The Hype Cycle Hostage',
-  line: 'The playlist says "Learn Guitar". The likes say "Guitar Shop Reviews". The gap is the story.',
-};
-
-const EXHIBIT = {
-  id: '[sample:category]',
-  label: 'Gaming',
-  detail: '9 of 24 liked videos · 38% of the shelf',
-};
 
 const SCALE = [
   { range: '0–33', band: 'Mild' },
@@ -115,15 +105,10 @@ type PageProps = {
 };
 
 export default async function HomePage({ searchParams }: PageProps): Promise<React.ReactElement> {
-  const demos = DEMO_FIXTURES.map((fixture) => ({
-    key: fixture.key,
-    label: fixture.label,
-    blurb: fixture.blurb,
-  }));
-
-  // The one place the page asks what this deployment can actually do, so the door below can never
+  // The one place the page asks what this deployment can actually do, so no section below can
   // advertise a connection that is not wired.
   const authConfig = readAuthConfig();
+  const configured = authConfig !== null;
   const sessionCookie = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   const session =
     authConfig !== null && sessionCookie !== undefined
@@ -138,7 +123,7 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
 
   return (
     <div className="min-h-screen">
-      {/* 01 — The nav. Sticky, so the way into the picker is always on screen. */}
+      {/* 01 — The nav. Sticky, so the way into the scan is always on screen. */}
       <header className="sticky top-0 z-50 border-b border-rule bg-white shadow-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2">
@@ -160,7 +145,7 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                 {item.label}
               </a>
             ))}
-            <a href="#demo" className="btn btn-primary px-5 py-2 text-sm">
+            <a href="#scan" className="btn btn-primary px-5 py-2 text-sm">
               Get roasted
             </a>
           </nav>
@@ -185,7 +170,7 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                 </a>
               ))}
               <a
-                href="#demo"
+                href="#scan"
                 className="mt-1 block rounded-lg bg-ember px-3 py-2 text-base font-semibold text-white"
               >
                 Get roasted
@@ -215,10 +200,10 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
 
               <p className="mt-6 flex flex-wrap items-center gap-3">
                 <span className="rounded-full bg-yellow-400 px-4 py-1.5 text-sm font-semibold text-gray-900">
-                  Synthetic data only
+                  Live access only
                 </span>
                 <span className="text-base text-tint-2">
-                  Sample libraries, labelled as sample libraries.
+                  Your own library, read once, with read-only access.
                 </span>
               </p>
 
@@ -230,41 +215,58 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
 
               <div className="mt-10 flex flex-col gap-4 sm:flex-row">
                 <a
-                  href="#demo"
+                  href="#scan"
                   className="heat-glow inline-flex items-center justify-center rounded-xl bg-white px-10 py-4 text-lg font-semibold text-ember transition-colors hover:bg-gray-100"
                 >
                   Roast my YouTube
                 </a>
-                <Link
-                  href={`/report/${DEFAULT_DEMO_KEY}`}
-                  className="inline-flex items-center justify-center rounded-xl border-2 border-white px-8 py-4 text-lg font-semibold text-white transition-colors hover:bg-white hover:text-ember"
-                >
-                  Open a sample report
-                </Link>
               </div>
 
               <p className="mt-6 max-w-xl text-sm text-tint-2">
-                This build connects to nothing. Every library here is invented, and the report says so
-                on its face.
+                A report here needs a Google account this deployment has been allowed to read, so the
+                scan asks you to connect first. Nothing is read until you do.
               </p>
             </div>
 
-            {/* The specimen: a real report's shape, filled with numbers nobody owns. */}
+            {/* What the visitor is agreeing to, before they agree to it. */}
             <div className="fragment-white p-8 sm:p-10">
-              <p className="eyebrow">Not your data</p>
-              <div className="mt-4 flex items-start justify-between gap-6">
-                <div>
-                  <p className="text-6xl font-bold leading-none text-ink num">{SPECIMEN.score}</p>
-                  <p className="mt-2 text-sm text-muted">out of 100</p>
-                </div>
-                <span className="stamp">{SPECIMEN.band}</span>
-              </div>
+              <p className="eyebrow">Before you start</p>
+              <h2 className="mt-4 text-2xl font-bold text-ink">
+                A live report needs your own account.
+              </h2>
 
-              <p className="mt-6 text-xl font-semibold text-ink">{SPECIMEN.archetype}</p>
-              <p className="mt-3 prose-roast">{SPECIMEN.line}</p>
+              <ul className="mt-6 space-y-5">
+                <li className="flex gap-4">
+                  <span aria-hidden="true" className="text-sm font-bold text-vermilion-ink num">
+                    01
+                  </span>
+                  <p className="text-base leading-relaxed text-ink-2">
+                    You sign in with Google and grant read-only access to your YouTube library.
+                  </p>
+                </li>
+                <li className="flex gap-4">
+                  <span aria-hidden="true" className="text-sm font-bold text-vermilion-ink num">
+                    02
+                  </span>
+                  <p className="text-base leading-relaxed text-ink-2">
+                    The scan reads your likes, saved playlists and subscriptions on this server, and
+                    counts them.
+                  </p>
+                </li>
+                <li className="flex gap-4">
+                  <span aria-hidden="true" className="text-sm font-bold text-vermilion-ink num">
+                    03
+                  </span>
+                  <p className="text-base leading-relaxed text-ink-2">
+                    The report is computed from those counts and written up with a citation on every
+                    factual line.
+                  </p>
+                </li>
+              </ul>
 
-              <p className="mt-6 border-t border-rule pt-5 text-sm text-muted">
-                Sample numbers, not yours. Nothing on this card was read from an account.
+              <p className="mt-8 border-t border-rule pt-5 text-sm text-muted">
+                There is no sample library to click, and no viewing history or time spent is ever
+                claimed — YouTube exposes neither.
               </p>
             </div>
           </div>
@@ -336,23 +338,18 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
               </div>
 
               <div className="rounded-2xl bg-paper-2 p-8 sm:p-10">
-                <div className="flex items-baseline gap-3">
-                  <p className="text-cover font-bold leading-none text-ink num">{SPECIMEN.score}</p>
-                  <span className="stamp">{SPECIMEN.band}</span>
-                </div>
-
-                <div className="mt-8 h-3 w-full overflow-hidden rounded-full bg-white">
-                  <div className="meter-fill h-3 rounded-full bg-gradient-to-r from-ember to-red-700" style={{ width: `${SPECIMEN.score}%` }} />
-                </div>
-                <p className="mt-3 text-sm text-muted">
-                  The sample sits at {SPECIMEN.score}, which lands in {SPECIMEN.band}.
+                <p className="eyebrow">Nothing is decided twice</p>
+                <p className="mt-3 text-base leading-relaxed text-muted">
+                  The score and the archetype are computed from your counts before a sentence is
+                  written. The writing engine receives them and cannot move them, which is why the
+                  band above is a fact about your library rather than a style choice.
                 </p>
 
                 <div className="mt-8 border-t border-rule pt-6">
                   <p className="eyebrow">Then somebody writes it up</p>
                   <p className="mt-3 text-base leading-relaxed text-muted">
-                    The writing engine receives the score, the band and the evidence. It cannot change
-                    any of them.
+                    It cites the evidence it was given. Without an API key configured, a deterministic
+                    template writes the report from the same numbers instead.
                   </p>
                 </div>
               </div>
@@ -385,18 +382,11 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                   The report is assembled from evidence records that were computed from your library
                   first. If a statement cannot point at one, it does not survive to the page.
                 </p>
-
-                <div className="mt-8 rounded-2xl bg-white p-6 shadow-lg">
-                  <p className="eyebrow">Illustrative evidence record</p>
-                  <div className="mt-4 flex flex-wrap items-baseline gap-3">
-                    <span className="cite">{EXHIBIT.id}</span>
-                    <span className="text-lg font-semibold text-ink">{EXHIBIT.label}</span>
-                  </div>
-                  <p className="mt-2 text-base text-muted">{EXHIBIT.detail}</p>
-                  <p className="mt-4 text-sm text-muted">
-                    Shown so the format is familiar. Not a measurement of anyone.
-                  </p>
-                </div>
+                <p className="mt-6 max-w-xl text-base leading-relaxed text-muted">
+                  A library too thin to carry a verdict gets the honest version of that: the
+                  archetype is withheld rather than guessed at, and no red flag is claimed. The counts
+                  are still exact.
+                </p>
               </div>
 
               <div>
@@ -414,18 +404,19 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
           </div>
         </section>
 
-        {/* 07 — The two doors. One is real, one is honestly marked unbuilt. */}
+        {/* 07 — The one way in. A door that is not wired is labelled shut, not dressed as a button. */}
         <section id="decision" className="scroll-mt-20 bg-white py-20">
           <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
             <div className="mb-14 text-center">
               <p className="eyebrow">Make your move</p>
-              <h2 className="mt-3 text-headline font-bold text-ink">Two doors.</h2>
+              <h2 className="mt-3 text-headline font-bold text-ink">One way in.</h2>
               <p className="mx-auto mt-4 max-w-3xl text-xl text-muted">
-                One needs an account you may not have. The other needs nothing at all.
+                A live report reads your own account, and that means signing in. There is no sample
+                library standing in for it.
               </p>
             </div>
 
-            <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-2">
+            <div className="mx-auto max-w-2xl">
               {connected ? (
                 <article className="rounded-2xl border-2 border-vermilion bg-white p-8 shadow-lg">
                   <span className="stamp">Connected</span>
@@ -438,13 +429,17 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                     Disconnect
                   </a>
                 </article>
-              ) : authConfig !== null ? (
+              ) : configured ? (
                 <article className="rounded-2xl border-2 border-vermilion bg-white p-8 shadow-lg">
                   <span className="stamp">Available now</span>
                   <h3 className="mt-5 text-2xl font-bold text-ink">Connect YouTube</h3>
                   <p className="mt-3 text-base leading-relaxed text-muted">
                     Read-only access to the shelf and nothing else. The library is read on this
                     server, scored here, and no viewing history is ever claimed.
+                  </p>
+                  <p className="mt-4 text-base leading-relaxed text-muted">
+                    The Google Cloud project behind this deployment only accepts accounts the
+                    maintainer has added as test users.
                   </p>
                   <a href="/api/auth/google" className="btn btn-primary mt-6">
                     Connect with Google
@@ -455,42 +450,32 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                   <span className="stamp stamp-muted">Not installed</span>
                   <h3 className="mt-5 text-2xl font-bold text-ink">Connect YouTube</h3>
                   <p className="mt-3 text-base leading-relaxed text-muted">
-                    This deployment carries no Google credentials, so sign-in is switched off rather
-                    than offered and then failing.
+                    Sign-in is switched off on this deployment: it carries no Google credentials, so
+                    no scan can run here. That is said plainly rather than offered and then failing.
                   </p>
                   <p className="mt-6 text-sm text-muted">
                     When configured, it asks for read-only access and nothing else.
                   </p>
                 </article>
               )}
-
-              <article className="rounded-2xl border-2 border-vermilion bg-white p-8 shadow-lg">
-                <span className="stamp">Available now</span>
-                <h3 className="mt-5 text-2xl font-bold text-ink">Try a synthetic demo</h3>
-                <p className="mt-3 text-base leading-relaxed text-muted">
-                  Pick one of the invented libraries and get the real report pipeline: the same
-                  counting, the same score, the same writing. Only the data is make-believe.
-                </p>
-                <a href="#demo" className="btn btn-primary mt-6">
-                  Pick a library
-                </a>
-              </article>
             </div>
           </div>
         </section>
 
-        {/* 08 — The action itself. */}
-        <section id="demo" className="scroll-mt-20 bg-paper-2 py-20">
+        {/* 08 — The scan itself. It answers in place, so the address bar stays on this page. */}
+        <section id="scan" className="scroll-mt-20 bg-paper-2 py-20">
           <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
             <div className="mb-12 text-center">
-              <p className="eyebrow">The demo</p>
-              <h2 className="mt-3 text-headline font-bold text-ink">
-                Run it on a library nobody owns.
-              </h2>
+              <p className="eyebrow">The scan</p>
+              <h2 className="mt-3 text-headline font-bold text-ink">Read your own shelf.</h2>
+              <p className="mx-auto mt-4 max-w-3xl text-xl text-muted">
+                The scan runs on this server against your own account and the report appears here —
+                nothing is invented, and nothing is read until you connect.
+              </p>
             </div>
 
             <div className="mx-auto max-w-4xl rounded-2xl bg-white p-8 shadow-lg sm:p-10">
-              <DemoAction demos={demos} defaultKey={DEFAULT_DEMO_KEY} />
+              <LiveRoast connected={connected} configured={configured} />
             </div>
           </div>
         </section>
@@ -530,14 +515,14 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
           <div className="mx-auto max-w-4xl px-5 py-20 text-center sm:px-6 lg:px-8">
             <h2 className="text-headline font-bold">Find out what the shelf says.</h2>
             <p className="mt-6 text-xl text-tint-2">
-              No account, no key, no download. Pick an invented library and read the case file it
-              produces.
+              Connect your own YouTube account, scan it once, and read the case file it produces.
+              Read-only access, no download, and no viewing history claimed.
             </p>
             <a
-              href="#demo"
+              href="#scan"
               className="heat-glow mt-10 inline-flex items-center justify-center rounded-xl bg-white px-12 py-5 text-xl font-semibold text-ember transition-colors hover:bg-gray-100"
             >
-              Roast a sample library
+              Roast my YouTube
             </a>
           </div>
         </section>
@@ -545,15 +530,15 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
 
       <footer className="bg-gray-900 py-16 text-white">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="grid gap-10 md:grid-cols-4">
+          <div className="grid gap-10 md:grid-cols-3">
             <div>
               <span className="flex items-center gap-2 text-2xl font-bold">
                 <span aria-hidden="true">🔥</span>
                 Roast<span className="text-vermilion">Tube</span>
               </span>
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-gray-400">
-                A deterministic read of what you collected, written up as a case file. No account is
-                connected to this build.
+                A deterministic read of what you collected, written up as a case file, with read-only
+                access to your own YouTube library.
               </p>
             </div>
 
@@ -571,30 +556,11 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
             </div>
 
             <div>
-              <h2 className="font-semibold">The reports</h2>
+              <h2 className="font-semibold">What it refuses</h2>
               <ul className="mt-4 space-y-2 text-sm text-gray-400">
-                {DEMO_FIXTURES.slice(0, 4).map((fixture) => (
-                  <li key={fixture.key}>
-                    <Link
-                      href={`/report/${fixture.key}`}
-                      className="transition-colors hover:text-white"
-                    >
-                      {fixture.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h2 className="font-semibold">Still to come</h2>
-              <ul className="mt-4 space-y-2 text-sm text-gray-400">
-                <li>
-                  Live analysis
-                  <span className="ml-2 rounded-full bg-ember px-2 py-0.5 text-xs font-semibold text-white">
-                    Soon
-                  </span>
-                </li>
+                <li>Viewing history or time spent, which YouTube never exposes.</li>
+                <li>An archetype for a library too thin to carry one.</li>
+                <li>A citation it cannot compute from your own account.</li>
               </ul>
             </div>
           </div>
@@ -606,9 +572,7 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                   <li key={promise}>{promise}</li>
                 ))}
               </ul>
-              <p className="shrink-0 text-sm text-gray-400">
-                RoastTube · synthetic edition
-              </p>
+              <p className="shrink-0 text-sm text-gray-400">RoastTube · live access only</p>
             </div>
           </div>
         </div>

@@ -39,9 +39,9 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
           {demo.provenance === 'live' ? 'Live account · your own library' : 'Demo · synthetic data'}
         </p>
         <p className="eyebrow">
-          {roast.source === 'template' ? 'written deterministically, no model' : `written by ${roast.model}`}
+          {roast.source === 'template' ? 'written by fixed rules, no model' : `written by ${roast.model}`}
           {roast.droppedLines > 0 && (
-            <span className="text-vermilion-ink"> · {roast.droppedLines} line(s) rejected</span>
+            <span className="text-vermilion-ink"> · {roast.droppedLines} line(s) cut</span>
           )}
         </p>
       </div>
@@ -78,14 +78,14 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
         <Citations ids={roast.archetypeLine.evidenceIds} />
 
         <p className="eyebrow mt-6 normal-case tracking-normal">
-          Selected by rule id <span className="text-vermilion-ink">{archetype.id}</span> · match
-          strength {Math.round(archetype.score * 100)}%
+          Picked by the <span className="text-vermilion-ink">{archetype.id}</span> rule ·{' '}
+          {Math.round(archetype.score * 100)}% fit
         </p>
 
         {archetypeRunnersUp.length > 0 ? (
           <details className="mt-5 border-t border-rule pt-3">
             <summary className="eyebrow transition-colors hover:text-vermilion-ink">
-              Runners-up ({archetypeRunnersUp.length})
+              Close calls ({archetypeRunnersUp.length})
             </summary>
             <ul className="mt-3 max-w-lg">
               {archetypeRunnersUp.map((match) => (
@@ -101,14 +101,14 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
           </details>
         ) : (
           <p className="mt-5 max-w-prose border-t border-rule pt-3 text-meta text-muted">
-            No runner-up cleared the threshold, so this label is the only one the data supports.
+            No other label came close, so this is the only one the data backs.
           </p>
         )}
 
         {notes.length > 0 && (
           <details className="mt-3 border-t border-rule pt-3">
             <summary className="eyebrow transition-colors hover:text-vermilion-ink">
-              Generation notes ({notes.length})
+              Notes on the writing ({notes.length})
             </summary>
             <ul className="mt-3 max-w-prose space-y-2 text-meta leading-relaxed text-muted">
               {notes.map((note) => (

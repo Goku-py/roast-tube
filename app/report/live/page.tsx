@@ -79,10 +79,10 @@ export default async function LiveReportPage({ searchParams }: PageProps): Promi
         <Notice
           eyebrow="Sign-in switched off"
           heading="This deployment carries no Google credentials"
-          body="Sign-in is off rather than offered and then failing, so there is no live library to read here. The synthetic demos need no key and no account."
+          body="Sign-in is off rather than offered and then failing, so there is no library to read here. This app reads a real account or nothing: a report needs a Google account this deployment has been allowed to read."
           action={
             <Link href="/" className="btn btn-ghost">
-              Back to the demos
+              Back to the landing page
             </Link>
           }
         />

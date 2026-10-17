@@ -320,6 +320,11 @@
     animation: sweep 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  /* The scanning sweep. Transform-only, so it costs no layout while it runs. */
+  .scan-sweep {
+    animation: sweep-across 1400ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
   .story-rise,
   .story-drift {
     will-change: transform;
@@ -376,6 +381,15 @@
   }
 }
 
+@keyframes sweep-across {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
 @keyframes story-rise {
   from {
     transform: translateY(18px);
@@ -398,6 +412,7 @@
   .reveal,
   .score-in,
   .meter-fill,
+  .scan-sweep,
   .story-rise,
   .story-drift {
     animation: none;

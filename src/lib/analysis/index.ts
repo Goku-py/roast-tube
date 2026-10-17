@@ -26,9 +26,9 @@ function lowConfidenceWarning(total: number): AnalysisWarning {
   return {
     code: 'sparse-data',
     message:
-      `Only ${total} items were available, below the ${MIN_ITEMS_FOR_CONFIDENCE} needed for a ` +
-      'report that means much. The archetype is reported as insufficient-data and no red flags are ' +
-      'claimed on this little evidence.',
+      `Only ${total} items were available, under the ${MIN_ITEMS_FOR_CONFIDENCE} needed for a ` +
+      'report that means much. No type is guessed for you, and nothing is flagged on this little ' +
+      'evidence.',
     affected: total,
   };
 }
@@ -42,8 +42,8 @@ function likesCompletenessWarning(likedVideos: number): AnalysisWarning {
   return {
     code: 'likes-may-be-incomplete',
     message:
-      'The liked-videos playlist returned via the YouTube Data API can be a subset of the account\u2019s ' +
-      'actual likes. Counts describe what the API exposed, not necessarily the whole account.',
+      'The liked-videos list YouTube hands back can be a subset of what the account really holds. ' +
+      'These counts describe what that collection showed us, not necessarily the whole account.',
     affected: likedVideos,
   };
 }
@@ -79,7 +79,7 @@ export function analyze(input: unknown): AnalysisResult {
     warnings.push({
       code: 'invalid-time-zone',
       message:
-        'The requested timezone was missing or unknown; local-hour metrics were computed in UTC.',
+        'We could not tell which timezone you are in, so the local-hour counts were done in UTC.',
       affected: 0,
     });
   }

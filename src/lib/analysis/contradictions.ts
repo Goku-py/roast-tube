@@ -49,10 +49,10 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       title: `${category.categoryName} is where you subscribe, not what you like`,
       detail:
         `You follow ${fmt(category.subscribedCount)} ${category.categoryName} channels ` +
-        `(${pct(category.subscribedCount, totalSubs)}% of your subscriptions), but only ` +
+        `(${pct(category.subscribedCount, totalSubs)}% of everything you follow), but only ` +
         `${fmt(category.likedCount)} of your liked videos (${pct(category.likedCount, totalLikes)}%) ` +
-        `come from that category. That is a ${Math.round(category.divergence * 100)} point gap ` +
-        `between what you follow and what you like.`,
+        `come from there. That is a ${Math.round(category.divergence * 100)} point gap ` +
+        `between what you follow and what you actually like.`,
       evidenceIds: [
         evidenceIds.divergence(category.categoryId),
         evidenceIds.category(category.categoryId),
@@ -76,11 +76,11 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       id: 'flag:divergence:dead-subscriptions',
       title: 'You follow far more channels than you like anything from',
       detail:
-        `${fmt(deadSubscriptionCount)} of the ${fmt(subscriptionDenominator)} channels you subscribe to ` +
-        `have never had a video you liked, and ${fmt(likedButNotSubscribedCount)} channels you do like ` +
-        `videos from you never subscribed to. That is ` +
-        `${pct(deadSubscriptionCount, subscriptionDenominator)}% of your subscriptions sitting there ` +
-        `doing nothing.`,
+        `You follow ${fmt(subscriptionDenominator)} channels, and ${fmt(deadSubscriptionCount)} of them ` +
+        `have never made a video you liked. Meanwhile you never followed the ` +
+        `${fmt(likedButNotSubscribedCount)} channels whose videos you do like. That is ` +
+        `${pct(deadSubscriptionCount, subscriptionDenominator)}% of your subscriptions doing ` +
+        `nothing for you.`,
       evidenceIds: [evidenceIds.deadSubscriptions()],
     });
   }
@@ -97,9 +97,9 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       title: 'The tutorial pile only grows',
       detail:
         `${pct(tutorial.likedMatchCount, totalLikes)}% of your liked videos ` +
-        `(${fmt(tutorial.likedMatchCount)}) have titles about tutorials or how-to, and ` +
-        `${fmt(tutorial.subscribedMatchCount)} of your subscriptions are learning-oriented channels. ` +
-        `The collecting is doing a lot of the work here.`,
+        `(${fmt(tutorial.likedMatchCount)}) are about tutorials or how-to, and ` +
+        `${fmt(tutorial.subscribedMatchCount)} of the channels you follow are in the teaching business. ` +
+        `The collecting is clearly the hobby here.`,
       evidenceIds: [evidenceIds.keyword('tutorial'), evidenceIds.counts()],
     });
   }
@@ -119,9 +119,9 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       id: 'flag:late-night',
       title: 'Your likes land after midnight',
       detail:
-        `${pct(lateNightCount, datedLikes)}% of your dated liked videos ` +
-        `(${fmt(lateNightCount)} of ${fmt(datedLikes)}) were liked between midnight and 5am local ` +
-        `time${peak ? `, and the busiest local hour is ${peak.hour}:00` : ''}.`,
+        `${pct(lateNightCount, datedLikes)}% of your timed liked videos ` +
+        `(${fmt(lateNightCount)} of ${fmt(datedLikes)}) were liked between midnight and 5am, local ` +
+        `time${peak ? `, and your busiest hour was ${peak.hour}:00` : ''}.`,
       evidenceIds: [
         evidenceIds.lateNight(),
         ...(signalSet.peakLikeHour === null ? [] : [evidenceIds.peakHour()]),
@@ -135,9 +135,10 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       id: 'flag:velocity-spike',
       title: 'You subscribe in bursts',
       detail:
-        `Your busiest 24-hour window contains ${fmt(signalSet.velocity.maxIn24h)} new ` +
-        `subscriptions, and your busiest week contains ${fmt(signalSet.velocity.maxIn7d)}. ` +
-        `Subscriptions span ${fmt(signalSet.velocity.spanDays)} days in total.`,
+        `Some days you go on a following spree: your busiest 24 hours added ` +
+        `${fmt(signalSet.velocity.maxIn24h)} new subscriptions, and the busiest week added ` +
+        `${fmt(signalSet.velocity.maxIn7d)}. Your subscriptions stretch across ` +
+        `${fmt(signalSet.velocity.spanDays)} days in total.`,
       evidenceIds: [evidenceIds.velocity24h(), evidenceIds.velocity7d()],
     });
   }
@@ -152,8 +153,8 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       title: 'Short-form does the heavy lifting',
       detail:
         `${pct(signalSet.shortForm.count, signalSet.shortForm.denominator)}% of your liked videos ` +
-        `with a known duration (${fmt(signalSet.shortForm.count)} of ` +
-        `${fmt(signalSet.shortForm.denominator)}) are under ` +
+        `with a known length (${fmt(signalSet.shortForm.count)} of ` +
+        `${fmt(signalSet.shortForm.denominator)}) run under ` +
         `${signalSet.shortForm.thresholdSeconds} seconds.`,
       evidenceIds: [evidenceIds.shortForm(), evidenceIds.counts()],
     });
@@ -169,9 +170,9 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       title: 'You like videos almost nobody has seen',
       detail:
         `${pct(signalSet.obscurity.countUnderThreshold, signalSet.obscurity.denominator)}% of your ` +
-        `liked videos with a known view count (${fmt(signalSet.obscurity.countUnderThreshold)} of ` +
+        `liked videos with a view count (${fmt(signalSet.obscurity.countUnderThreshold)} of ` +
         `${fmt(signalSet.obscurity.denominator)}) sit under ` +
-        `${fmt(signalSet.obscurity.threshold)} views, against a median of ` +
+        `${fmt(signalSet.obscurity.threshold)} views — the typical one has ` +
         `${fmt(signalSet.obscurity.medianViewCount ?? 0)}.`,
       evidenceIds: [evidenceIds.obscurity()],
     });
@@ -188,10 +189,10 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
         id: 'flag:concentration',
         title: 'One channel owns a chunk of your likes',
         detail:
-          `${top.channelTitle} accounts for ` +
+          `${top.channelTitle} is ` +
           `${pct(signalSet.concentration.topChannelShare * totalLikes, totalLikes)}% of your liked ` +
-          `videos. Out of ${fmt(signalSet.counts.distinctLikedChannels)} channels you have liked, ` +
-          `one is carrying that much of it.`,
+          `videos. You have liked videos from ${fmt(signalSet.counts.distinctLikedChannels)} channels, ` +
+          `and one of them owns that much of the shelf.`,
         evidenceIds: [evidenceIds.topChannel(), evidenceIds.counts()],
       });
     }
@@ -213,9 +214,9 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       id: `flag:category-tunnel:${dominant.categoryId}`,
       title: 'You live in one category',
       detail:
-        `${dominant.categoryName} takes ${pct(dominant.likedCount, totalLikes)}% of your liked ` +
-        `videos (${fmt(dominant.likedCount)} of ${fmt(totalLikes)}), across ` +
-        `${fmt(signalSet.counts.distinctCategories)} categories you touch at all.`,
+        `${dominant.categoryName} is ${pct(dominant.likedCount, totalLikes)}% of everything you like ` +
+        `(${fmt(dominant.likedCount)} of ${fmt(totalLikes)}), even though you have touched ` +
+        `${fmt(signalSet.counts.distinctCategories)} different categories.`,
       evidenceIds: [evidenceIds.category(dominant.categoryId), evidenceIds.counts()],
     });
   }
@@ -231,9 +232,8 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       detail:
         `${pct(signalSet.recencyLag.countOlderThanYear, signalSet.recencyLag.denominator)}% of your ` +
         `liked videos (${fmt(signalSet.recencyLag.countOlderThanYear)} of ` +
-        `${fmt(signalSet.recencyLag.denominator)}) were already over a year old at the moment you ` +
-        `liked them. Median age at like time: ` +
-        `${fmt(signalSet.recencyLag.medianDays ?? 0)} days.`,
+        `${fmt(signalSet.recencyLag.denominator)}) were already more than a year old when you liked ` +
+        `them. The typical one was ${fmt(signalSet.recencyLag.medianDays ?? 0)} days old at the time.`,
       evidenceIds: [evidenceIds.oldContent()],
     });
   }

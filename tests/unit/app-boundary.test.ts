@@ -89,26 +89,26 @@ const APP_AND_COMPONENTS = readAll('app', 'components');
 const SRC = readAll('src');
 const PRODUCTION = [...SRC, ...APP_AND_COMPONENTS];
 
-const CLIENT_FILE = 'components/demo-action.tsx';
-const ROUTE_FILE = 'app/api/analyze/route.ts';
+const CLIENT_FILE = 'components/live-roast.tsx';
+const ROUTE_FILE = 'app/api/analyze/library/route.ts';
 
 describe('the application layer is laid out as expected', () => {
   it('keeps every page, route and component in the expected place', () => {
     expect(APP_AND_COMPONENTS.map((file) => file.path).sort()).toEqual([
       'app/api/analyze/library/route.ts',
-      'app/api/analyze/route.ts',
       'app/api/auth/google/callback/route.ts',
       'app/api/auth/google/route.ts',
       'app/api/auth/signout/route.ts',
       'app/layout.tsx',
       'app/page.tsx',
-      'app/report/[fixture]/page.tsx',
+      'app/report/live/loading.tsx',
       'app/report/live/page.tsx',
-      'components/demo-action.tsx',
+      'components/live-roast.tsx',
       'components/report/evidence-panel.tsx',
       'components/report/report-dashboard.tsx',
       'components/report/score-gauge.tsx',
       'components/report/sources-panel.tsx',
+      'components/scan-animation.tsx',
     ]);
   });
 });
@@ -154,7 +154,7 @@ describe('rendering stays escaped', () => {
 });
 
 describe('only one component is a client component', () => {
-  it('marks exactly the demo action as client-side, and nothing under src', () => {
+  it('marks exactly the live scan as client-side, and nothing under src', () => {
     const withDirective = PRODUCTION.filter((file) => /['"]use client['"]/.test(file.code)).map(
       (file) => file.path,
     );
@@ -167,7 +167,7 @@ describe('only one component is a client component', () => {
       (statement) =>
         statement.specifier.includes('@google/genai') ||
         statement.specifier.includes('ai/gemini') ||
-        statement.specifier.includes('lib/report/demo') ||
+        statement.specifier.includes('lib/report/library') ||
         statement.specifier.includes('lib/ai/'),
     );
     expect(forbidden).toEqual([]);

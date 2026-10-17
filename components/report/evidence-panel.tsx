@@ -1,5 +1,19 @@
 import type { ReportPayload } from '@/lib/report/payload';
 
+/** Friendly names for the internal `kind` slugs the evidence records carry. */
+const KIND_LABEL: Record<string, string> = {
+  volume: 'how much there is',
+  category: 'category',
+  keyword: 'words in titles',
+  timing: 'when you like',
+  duration: 'video length',
+  obscurity: 'how obscure',
+  recency: 'how old the videos were',
+  velocity: 'subscribing pace',
+  divergence: 'follow vs. like',
+  concentration: 'one-channel focus',
+};
+
 /**
  * The exhibits. Every number in the roast above is supposed to trace back to one of these records,
  * so they are shown in full rather than summarised — that is the whole point of the panel.
@@ -26,8 +40,8 @@ export function EvidencePanel({
         <span className="eyebrow">{evidence.length} records</span>
       </div>
       <p className="mt-3 max-w-2xl text-meta leading-relaxed text-muted">
-        Each one is a count, share or summary computed from your library. The wordings here are
-        produced by the analysis layer, not by the roast engine.
+        Every one of these is a number worked out from your own library. The writing here comes from
+        the analysis, not from the joke writer.
       </p>
 
       <ul className="mt-6 grid gap-x-12 sm:grid-cols-2">
@@ -39,7 +53,7 @@ export function EvidencePanel({
             <span className="num shrink-0 text-[0.6875rem] text-vermilion-ink">[{record.id}]</span>
             <span className="min-w-0 flex-1 text-meta leading-snug text-ink">{record.label}</span>
             <span className="w-full text-[0.75rem] leading-snug text-muted">
-              {record.kind} · value {record.value}
+              {KIND_LABEL[record.kind] ?? record.kind} · number {record.value}
             </span>
           </li>
         ))}
@@ -69,11 +83,11 @@ export function EvidencePanel({
       {keywords.length > 0 && (
         <details className="mt-4 border-t border-rule pt-4">
           <summary className="eyebrow transition-colors hover:text-vermilion-ink">
-            Title vocabulary ({keywords.length})
+            Words in the titles ({keywords.length})
           </summary>
           <p className="mt-3 max-w-2xl text-meta text-muted">
-            Matched against the text of the titles you liked and the names of the channels you follow.
-            The titles themselves stay on the server.
+            We check the words in the titles you liked and in the names of the channels you follow.
+            The titles themselves never leave the server.
           </p>
           <ul className="mt-4 flex flex-wrap gap-2">
             {keywords.map((bucket) => (

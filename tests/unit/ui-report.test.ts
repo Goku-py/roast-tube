@@ -4,8 +4,9 @@
  * `renderToStaticMarkup` needs no jsdom and no test-renderer dependency, and it exercises the real
  * component tree the server page produces. Two things are being proven here:
  *
- *  1. The dashboard shows what the contract promises - the synthetic-data label, the score, the
- *     evidence ids a reader can check, and the plain statement of what the report cannot say.
+ *  1. The dashboard shows what the contract promises — the provenance label the payload carries, the
+ *     score, the evidence ids a reader can check, and the plain statement of what the report cannot
+ *     say.
  *  2. Untrusted text is escaped at the rendering boundary. Payload strings can carry a channel or
  *     category name the user chose, and a model can echo it back, so a hostile string must come out
  *     as inert text rather than markup.
@@ -15,20 +16,26 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ReportDashboard } from '../../components/report/report-dashboard';
-import { getDemoFixture, runDemoReport } from '../../src/lib/report/demo';
+import { runLibraryReport } from '../../src/lib/report/library';
+import type { RawActivity } from '../../src/lib/analysis/types';
 import type { ReportPayload } from '../../src/lib/report/payload';
+import { EMPTY_ACTIVITY } from '../fixtures/adversarial';
+import { FIXTURES_BY_NAME } from '../fixtures/synthetic';
 
 const HOSTILE = '<script>alert(1)</script>';
 const HOSTILE_TAG = '"><img src=x onerror=alert(1)>';
 
-function demoFixtureOrThrow(key: string) {
-  const fixture = getDemoFixture(key);
-  if (fixture === null) throw new Error(`missing demo fixture: ${key}`);
-  return fixture;
-}
+/** The fixtures, plus the empty library, which is the one state no fixture covers. */
+const ACTIVITIES: Record<string, { activity: RawActivity; timeZone: string }> = {
+  'productivity-procrastinator': FIXTURES_BY_NAME.productivityProcrastinator,
+  sparse: FIXTURES_BY_NAME.sparse,
+  'empty-library': { activity: EMPTY_ACTIVITY, timeZone: 'UTC' },
+};
 
-async function render(key: string): Promise<{ payload: ReportPayload; markup: string }> {
-  const payload = await runDemoReport(demoFixtureOrThrow(key));
+async function render(kind: string): Promise<{ payload: ReportPayload; markup: string }> {
+  const entry = ACTIVITIES[kind];
+  if (entry === undefined) throw new Error(`missing activity: ${kind}`);
+  const payload = await runLibraryReport(entry.activity, entry.timeZone);
   return { payload, markup: renderToStaticMarkup(createElement(ReportDashboard, { payload })) };
 }
 
@@ -50,12 +57,12 @@ function plain(markup: string): string {
 }
 
 describe('the report dashboard renders the promised sections', () => {
-  it('labels the report as synthetic and names the case file', async () => {
+  it('labels the report as a live read of the visitor’s own library', async () => {
     const { payload, markup } = await render('productivity-procrastinator');
 
-    expect(markup).toContain('synthetic data');
-    expect(markup).toContain('Case file');
-    expect(markup).toContain(payload.demo.fixture);
+    expect(payload.demo.provenance).toBe('live');
+    expect(markup).toContain('Live account · your own library');
+    expect(markup).toContain('Case file · live');
   });
 
   it('shows the score, the band, and every score component label', async () => {
@@ -165,7 +172,7 @@ describe('the thin and empty states are explained rather than guessed at', () =>
 
 describe('untrusted text is escaped at the rendering boundary', () => {
   async function renderHostile(): Promise<string> {
-    const base = await runDemoReport(demoFixtureOrThrow('productivity-procrastinator'));
+    const base = (await render('productivity-procrastinator')).payload;
     const first = base.evidence[0];
     const firstCategory = base.categories[0];
     const firstFlag = base.redFlags[0];

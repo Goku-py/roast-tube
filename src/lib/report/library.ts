@@ -1,8 +1,8 @@
 /**
  * The live report: the visitor's own library, read with read-only access.
  *
- * The counterpart to `runDemoReport`, and the only entry point that turns a collected activity into a
- * live payload — so the route and the page cannot disagree about what a live report means. It passes
+ * The only entry point that turns a collected activity into a live payload, so the route and the page
+ * cannot disagree about what a live report means. It passes
  * the adapter's warnings through, because the analysis layer structurally cannot count what the
  * adapter knows (likes YouTube declined to describe, likes dated before the video was published);
  * dropping those counts would be the same false-absence mistake the adapter exists to avoid.
@@ -16,7 +16,7 @@ import type { AnalysisResult, AnalysisWarning, RawActivity } from '../analysis/t
 import { generateRoast } from '../ai/generate';
 import { buildReportPayload, type DemoLabel, type ReportPayload } from './payload';
 
-/** The payload's own marker for a live report. Not a demo key: `demoKeys()` never returns it. */
+/** The payload's own marker for a live report: there is no fixture key that means this. */
 export const LIVE_FIXTURE_KEY = 'live';
 
 const LIVE_LABEL: DemoLabel = {

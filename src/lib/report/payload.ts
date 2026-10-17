@@ -17,14 +17,14 @@ import type { CitedLine, RoastReport } from '../ai/roast-schema';
 
 /** Readable names for the score breakdown. Typed by the id union so a new component cannot be missed. */
 export const SCORE_COMPONENT_LABELS: Record<ScoreComponentId, string> = {
-  shortFormShare: 'Short-form share',
-  lateNight: 'Late-night likes',
-  categoryConcentration: 'Category concentration',
-  memeShare: 'Meme vocabulary',
-  subscriptionVelocity: 'Subscription velocity',
-  collectionVolume: 'Collection size',
-  obscurity: 'Obscure likes',
-  recencyLag: 'Back-catalogue likes',
+  shortFormShare: 'Shorts on your shelf',
+  lateNight: 'Likes after midnight',
+  categoryConcentration: 'Tunnel vision',
+  memeShare: 'Meme-heavy titles',
+  subscriptionVelocity: 'Subscription sprees',
+  collectionVolume: 'Shelf size',
+  obscurity: 'Hidden-gem taste',
+  recencyLag: 'Back-catalogue taste',
 };
 
 export interface DemoLabel {
