@@ -345,6 +345,11 @@ Fill in this table in `scratch/dumps/notes.md`, and copy the answers into §5.3 
 **Filled in from a live recording made 2026-10-17.** Every row below is measured, not inferred; the two rows
 that did *not* come back clean are called out in §5.2a.
 
+**This table is where `PHASE-4A-CHECKLIST.md` §2's nine rows are settled** (plan §11 step 12). That checklist
+is the pre-Phase-4A record of what was assumed; it is left as it was written, and its rows resolve here — A2's
+`P0D` case and A4's hidden-subscriber case remain **unverified against real data** because the recorded account
+contained neither, and both are marked as such above rather than settled.
+
 | # | Assumption to confirm from the dump | Confirmed? |
 |---|---|---|
 | A1 | On the likes playlist, `snippet.publishedAt` is *when the user liked*, not when the video was published. Check against a like whose date you remember. | **Confirmed as "not the publish time", with a 10% defect.** 0 of 148 pairs matched the video's publish time and the spread ran to ~14 years, so it is a like-shaped timestamp. **But 15 of 148 landed up to 19.27 h *before* the video was published** — impossible for a like. See §5.2a. |

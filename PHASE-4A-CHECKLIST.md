@@ -52,6 +52,11 @@ assumption is encoded. "If wrong" is what actually breaks — not a restatement 
 A3, A8 and A9 are the three where a wrong assumption produces a *confident* wrong report rather than a
 degraded one. Give those the first live calls.
 
+**Settled.** A1–A9 were measured against real provider responses on 2026-10-17 and recorded in
+`PHASE-5-IMPLEMENTATION-PLAN.md` §5.2, with the two defects the recording exposed in §5.2a and the two
+decisions they forced in §5.2b. A2's `P0D` case and A4's hidden-subscriber case are still unverified against
+real data: the recorded account contained neither.
+
 ---
 
 ## 3. Blocker: subscription categories versus the quota budget

@@ -400,7 +400,7 @@ the substitution documented. See `PHASE-5-IMPLEMENTATION-PLAN.md` §5.3.
 | 3 | Prompt drifts into watch-time language | Medium | frozen prompt template + banned-phrase test |
 | 4 | OAuth verification wall | Medium | Testing mode, ≤100 test users, no public launch |
 | 5 | Gemini free-tier rate limits | Medium | 24h cache, template fallback, one retry |
-| 6 | Quota exhaustion | Low | 18 units/report, cache, never `search.list` |
+| 6 | Quota exhaustion | Low | ≤ 12 units/report (§2), cache, never `search.list` |
 | 7 | Refresh token revoked on password change | Low | surface as reconnect prompt |
 | 8 | Roast crosses into cruelty | Medium | habits-only instruction, human review of own output |
 
