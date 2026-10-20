@@ -106,6 +106,7 @@ describe('the application layer is laid out as expected', () => {
       'app/api/share/route.ts',
       'app/layout.tsx',
       'app/not-found.tsx',
+      'app/opengraph-image.tsx',
       'app/page.tsx',
       'app/privacy/page.tsx',
       'app/report/live/loading.tsx',

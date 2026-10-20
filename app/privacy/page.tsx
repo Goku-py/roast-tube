@@ -112,8 +112,8 @@ export default function PrivacyPage(): React.ReactElement {
               Data API calls. Google&apos;s own privacy policy applies to those services.
             </li>
             <li>
-              <strong className="text-ink">Vercel</strong> — hosts the site and provides aggregate,
-              cookieless page-view analytics. No cross-site profiles, no advertising identifiers.
+              <strong className="text-ink">Vercel</strong> — hosts the site and keeps standard
+              request logs. No analytics or advertising trackers are installed.
             </li>
             <li>
               <strong className="text-ink">Upstash</strong> — stores the 24-hour share cards.
@@ -130,8 +130,7 @@ export default function PrivacyPage(): React.ReactElement {
         <Section title="How long it is kept">
           <p>
             Share cards: 24 hours. Session cookie: until it expires, you sign out, or you revoke
-            access. Report cache: minutes, in memory only. Analytics: aggregate counts retained by
-            Vercel under its own retention policy.
+            access. Report cache: minutes, in memory only. No analytics data is collected.
           </p>
         </Section>
 

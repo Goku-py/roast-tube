@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
-import Script from 'next/script';
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from './site';
 import './globals.css';
 
@@ -28,6 +27,8 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
+  // Search Console URL-prefix verification (the token is public by design; it proves control).
+  verification: { google: 'GJxyipcQV2Bw3KPos5m0jzdsWoTi6w3ZQ5DbApPwnuk' },
   openGraph: {
     type: 'website',
     siteName: SITE_NAME,
@@ -66,9 +67,6 @@ export default function RootLayout({
           Skip to content
         </a>
         {children}
-        {/* Vercel Web Analytics: cookieless, aggregate, same-origin script; see /privacy. The script
-            only exists on Vercel, so local dev and tests get a harmless 404 and no request leaves. */}
-        <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
       </body>
     </html>
   );

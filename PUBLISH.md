@@ -17,41 +17,42 @@ Decisions taken on 20 Oct 2026:
 | Share lifetime | 24 hours |
 | Share indexing | `noindex` |
 | Newsletter | stays an honest stub |
-| Analytics | Vercel Web Analytics (cookieless) |
+| Analytics | none — Vercel Web Analytics is not available on this plan; no script is shipped |
 | Rate limit | 6 scans / 10 min / account, via Upstash |
 | AI roast | Gemini enabled in production, template fallback |
 
 ## 0. Current state (20 Oct 2026)
 
 - **Live:** <https://roast-tube-vert.vercel.app> — `/`, `/scan`, `/privacy`, `/robots.txt`, `/sitemap.xml` all respond; unknown paths 404.
-- **Set `BASE_URL=https://roast-tube-vert.vercel.app` in Vercel and redeploy.** The first deployment rendered canonical, `og:url`, `robots.txt` and the sitemap with `http://localhost:3000` because the variable was missing. `app/site.ts` now falls back to Vercel's production host, but the env var is still the source of truth.
-- **Google verification is blocked on this host.** `roast-tube-vert.vercel.app` is not a domain you can verify in Search Console, so brand verification cannot pass. Options: stay in **Testing** (≤100 users, works today), or buy a domain you own, point it at this Vercel project, then follow sections 4–5 below.
-- Upstash: until `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are set in Vercel, share links live in one instance's memory and will 404 across deployments.
+- **Environment:** `BASE_URL`, `GOOGLE_OAUTH_REDIRECT_URI` and `PRIVACY_CONTACT_EMAIL` are set in Vercel; canonical, `og:url`, `robots.txt` and the sitemap render `https://roast-tube-vert.vercel.app`, and sign-in returns to the deployment. The Upstash pair is configured too — confirm with the private-window share test.
+- **Search Console:** the `google-site-verification` token is in `app/layout.tsx`, so the URL-prefix property for `https://roast-tube-vert.vercel.app/` can be verified and `sitemap.xml` submitted.
+- **Analytics:** not available on this plan. The Vercel script and the privacy mention were removed; no analytics data is collected.
+- **Google verification is still blocked on this host.** `roast-tube-vert.vercel.app` cannot be verified as an authorized domain, so brand verification cannot pass. Options: stay in **Testing** (≤100 users, works today), or buy a domain you own, point it at this Vercel project, then follow sections 4–5 below.
+- **Branding logo:** `docs/oauth-logo.png` — 120×120 PNG of the flame mark, ready to upload to Google Cloud.
 
 ## 1. Already done in the code
 
 - `metadataBase`, title template, canonical, OpenGraph/Twitter tags (`app/layout.tsx`, `app/site.ts`)
 - `app/robots.ts` (disallows `/api/`, `/share/`, `/report/`) and `app/sitemap.ts`
-- `/privacy` with the three agreed facts, contact placeholder and analytics/Gemini disclosure
+- `/privacy` with the three agreed facts, contact and hosting/Gemini disclosure
 - `/share/[id]` `generateMetadata`: OG image from the real PNG route, `noindex`
 - `/report/live` `noindex`, `/scan` canonical + description
 - styled `app/not-found.tsx`
-- Vercel Analytics script (same-origin, no dependency)
+- site-wide 1200×630 `app/opengraph-image.tsx` (the landing page's social preview)
 - Upstash share store + 6/10-minute scan limit (fails open if Redis is down)
 - README, `.env.example`, stale comments corrected
-- 520 unit tests, typecheck, build and 16 e2e passing locally
+- 527 unit tests, typecheck, build and 16 e2e passing locally
 
 ## 2. What only you can provide
 
 1. **A domain you own** (optional for launch, required for Google verification). The site is live on
    `roast-tube-vert.vercel.app`, and that host cannot be verified in Search Console. Testing mode works
    there; production verification needs a real domain pointed at the Vercel project.
-2. **Upstash REST URL + token** — into `.env.local` (never into chat or git).
+2. **Upstash REST URL + token** — done; set in Vercel.
 3. **Google Cloud project access** — owner or editor on the project that holds the OAuth client.
 4. **GitHub repo** — done; pushed to `Goku-py/roast-tube`.
 5. **A monitored support inbox** — Google shows it to users; use `propratik087@gmail.com` (or a real inbox on a domain you own) as `PRIVACY_CONTACT_EMAIL`.
-6. **A logo** — square PNG (Google currently asks for 120×120, under 1 MB). The flame mark can be
-   exported for this; no new artwork needed.
+6. **A logo** — done: `docs/oauth-logo.png` (120×120, under 1 MB).
 
 ## 3. Upstash — 15 minutes
 
@@ -185,14 +186,11 @@ approval lands.
 
 ## 6. Search Console + SEO — launch day
 
-1. Search Console: submit `https://roast-tube-vert.vercel.app/sitemap.xml`.
+1. Search Console: verify the URL-prefix property (token already in the page), then submit `https://roast-tube-vert.vercel.app/sitemap.xml`.
 2. Confirm `https://roast-tube-vert.vercel.app/robots.txt` lists the sitemap and blocks `/share/`, `/report/`, `/api/`.
 3. Request indexing for `/` and `/scan`.
-4. Enable **Web Analytics** in the Vercel project (the script is already in the layout; enabling
-   the product is what makes `/_vercel/insights/script.js` resolve).
-5. Unfurl a fresh share link in the Facebook Sharing Debugger, opengraph.xyz and the X card
-   validator. Remember the link expires in 24 h, so test with a just-created one.
-6. Check the canonical and OG tags in the page source with `?` — `BASE_URL` must be the final domain.
+4. Unfurl the landing page and a fresh share link in the Facebook Sharing Debugger, opengraph.xyz and the X card validator. Remember share links expire in 24 h, so test with a just-created one.
+5. Check the canonical and OG tags in the page source — `BASE_URL` must be the final domain.
 
 ## 7. Launch QA checklist
 
@@ -203,7 +201,6 @@ approval lands.
 - [ ] Seven rapid scans: the 7th gets the “slow down” message, not a provider error.
 - [ ] `/privacy`, `/robots.txt`, `/sitemap.xml`, a random URL (404) all render.
 - [ ] Mobile viewport: landing, scan, report, share dialog.
-- [ ] Vercel Analytics receives a page view (dashboard → Analytics → real-time).
 - [ ] Gemini failure: temporarily unset the key in a preview deployment; report falls back to the
   template and says so.
 - [ ] Upstash down: scans still work, share links 404 (expected, documented behaviour).
@@ -227,18 +224,17 @@ is the only potentially significant cost and is quoted by the labs, not by Googl
 
 | When | What |
 |---|---|
-| Today | Upstash database + `.env.local`; I run the live smoke test |
-| Today | GitHub push, Vercel import, first deploy on `*.vercel.app` |
-| Same day | Add domain, DNS, redeploy, verify OAuth redirect on the real domain |
-| Day 1 | Enable Analytics, submit sitemap, run the launch QA checklist |
+| Today | Upstash database + `.env.local`; verify with the private-window share test |
+| Done | GitHub push, Vercel import, first deploy on `*.vercel.app` |
+| Done | `BASE_URL`, OAuth redirect URI and privacy contact in Vercel |
+| Day 1 | Verify Search Console, submit sitemap, run the launch QA checklist |
 | Immediately after | Start Google brand verification + submit the demo video |
 | Weeks–months | Restricted-scope review and CASA; test users keep working throughout |
 | After approval | Remove the test-user cap concern; the app is public |
 
 ## 10. Still open
 
-- **Domain name** — required before Phase 5 can start.
-- **Logo file** — square PNG for Google branding.
+- **Domain name** — required before production Google verification can start.
 - **Support inbox** — must be monitored.
 - **CASA budget** — production verification cannot complete without it; if that is not acceptable,
   the fallback is to stay in Testing with test users, and nothing in the code changes.
