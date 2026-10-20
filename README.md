@@ -7,7 +7,7 @@ what you actually liked, saved and subscribed to — then scores it, writes a sh
 the evidence behind every claim. Nothing is invented; viewing history and time spent are never
 claimed, because YouTube does not expose them.
 
-**Live:** set after the first deploy. **Publish plan:** [PUBLISH.md](./PUBLISH.md).
+**Live:** https://roast-tube-vert.vercel.app. **Publish plan:** [PUBLISH.md](./PUBLISH.md).
 
 ## Stack
 

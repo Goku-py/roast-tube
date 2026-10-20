@@ -5,12 +5,12 @@ Decisions taken on 20 Oct 2026:
 | Question | Answer |
 |---|---|
 | Host | Vercel |
-| Domain | Have one — **address still to be supplied** |
+| Domain | `https://roast-tube-vert.vercel.app` (live on Vercel; a custom domain is still needed for Google verification) |
 | Upstash region | Mumbai (`ap-south-1`) |
 | Upstash credentials | kept in `.env.local` for a local smoke test, then Vercel |
 | Google OAuth | **Go to production** (restricted-scope verification + CASA) |
 | Consent-screen name | RoastTube |
-| Privacy contact | placeholder `privacy@<domain>` until the real inbox exists |
+| Privacy contact | `PRIVACY_CONTACT_EMAIL=propratik087@gmail.com` until an inbox on your own domain exists |
 | Privacy facts | read-only YouTube, 24h share card, session cookie only |
 | Legal pages | `/privacy` only |
 | Code work | all publish blockers implemented now |
@@ -20,6 +20,13 @@ Decisions taken on 20 Oct 2026:
 | Analytics | Vercel Web Analytics (cookieless) |
 | Rate limit | 6 scans / 10 min / account, via Upstash |
 | AI roast | Gemini enabled in production, template fallback |
+
+## 0. Current state (20 Oct 2026)
+
+- **Live:** <https://roast-tube-vert.vercel.app> — `/`, `/scan`, `/privacy`, `/robots.txt`, `/sitemap.xml` all respond; unknown paths 404.
+- **Set `BASE_URL=https://roast-tube-vert.vercel.app` in Vercel and redeploy.** The first deployment rendered canonical, `og:url`, `robots.txt` and the sitemap with `http://localhost:3000` because the variable was missing. `app/site.ts` now falls back to Vercel's production host, but the env var is still the source of truth.
+- **Google verification is blocked on this host.** `roast-tube-vert.vercel.app` is not a domain you can verify in Search Console, so brand verification cannot pass. Options: stay in **Testing** (≤100 users, works today), or buy a domain you own, point it at this Vercel project, then follow sections 4–5 below.
+- Upstash: until `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are set in Vercel, share links live in one instance's memory and will 404 across deployments.
 
 ## 1. Already done in the code
 
@@ -36,13 +43,13 @@ Decisions taken on 20 Oct 2026:
 
 ## 2. What only you can provide
 
-1. **The domain** (still missing from the answer). It drives `BASE_URL`, the OAuth redirect URI,
-   Google's authorized domain and the privacy contact fallback.
+1. **A domain you own** (optional for launch, required for Google verification). The site is live on
+   `roast-tube-vert.vercel.app`, and that host cannot be verified in Search Console. Testing mode works
+   there; production verification needs a real domain pointed at the Vercel project.
 2. **Upstash REST URL + token** — into `.env.local` (never into chat or git).
 3. **Google Cloud project access** — owner or editor on the project that holds the OAuth client.
-4. **GitHub repo** — the code is not pushed yet.
-5. **A monitored support inbox** — Google shows it to users; `privacy@<domain>` is fine if it
-   forwards somewhere you read.
+4. **GitHub repo** — done; pushed to `Goku-py/roast-tube`.
+5. **A monitored support inbox** — Google shows it to users; use `propratik087@gmail.com` (or a real inbox on a domain you own) as `PRIVACY_CONTACT_EMAIL`.
 6. **A logo** — square PNG (Google currently asks for 120×120, under 1 MB). The flame mark can be
    exported for this; no new artwork needed.
 
@@ -72,14 +79,14 @@ personal site will not approach it.
 
 | Key | Value |
 |---|---|
-| `BASE_URL` | `https://<domain>` (no trailing slash, with the scheme) |
+| `BASE_URL` | `https://roast-tube-vert.vercel.app` (no trailing slash, with the scheme) |
 | `GOOGLE_OAUTH_CLIENT_ID` | existing client id |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | existing secret |
-| `GOOGLE_OAUTH_REDIRECT_URI` | `https://<domain>/api/auth/google/callback` |
+| `GOOGLE_OAUTH_REDIRECT_URI` | `https://roast-tube-vert.vercel.app/api/auth/google/callback` |
 | `AUTH_SECRET` | 32+ random characters (new value for production is fine) |
 | `UPSTASH_REDIS_REST_URL` | from Upstash |
 | `UPSTASH_REDIS_REST_TOKEN` | from Upstash |
-| `PRIVACY_CONTACT_EMAIL` | `privacy@<domain>` |
+| `PRIVACY_CONTACT_EMAIL` | `propratik087@gmail.com` (empty counts as unset) |
 | `GEMINI_API_KEY` | production key |
 | `GEMINI_MODEL` | optional pinned model id |
 
@@ -104,7 +111,7 @@ verification to be the slow part and keep the current test users working meanwhi
 Google Cloud → APIs & Services → Credentials → the OAuth 2.0 client:
 
 - Authorized redirect URIs:
-  - `https://<domain>/api/auth/google/callback`
+  - `https://roast-tube-vert.vercel.app/api/auth/google/callback`
   - `http://localhost:3000/api/auth/google/callback` (keep local development working)
 - Authorized JavaScript origins: not needed — this is a server-side flow.
 
@@ -113,8 +120,8 @@ Google Cloud → APIs & Services → Credentials → the OAuth 2.0 client:
 - App name: **RoastTube** (must match the homepage and the demo video)
 - Support email: the monitored inbox
 - App logo: square PNG
-- Homepage: `https://<domain>`
-- Privacy policy: `https://<domain>/privacy` (must be reachable without signing in)
+- Homepage: `https://roast-tube-vert.vercel.app`
+- Privacy policy: `https://roast-tube-vert.vercel.app/privacy` (must be reachable without signing in)
 - Authorized domain: the registrable domain (e.g. `roasttube.com`), verified in Search Console
 - Developer contact: your address
 
@@ -147,12 +154,12 @@ checks that the authorized domain is yours. Keep the TXT record in place.
 
 Show, in one take, with the real production URL visible:
 
-1. Open `https://<domain>` and briefly state what the app does.
+1. Open `https://roast-tube-vert.vercel.app` and briefly state what the app does.
 2. Click **Connect with Google**; show the consent screen with the app name, logo and the YouTube
    read-only scope; grant it.
 3. Run the scan; show the report and the evidence panel.
 4. Open the share dialog, download the card and copy the link; open the link in a private window.
-5. Sign out and show `https://<domain>/privacy`.
+5. Sign out and show `https://roast-tube-vert.vercel.app/privacy`.
 6. Revoke access at `myaccount.google.com/permissions` and show the app asking to reconnect.
 
 Do not cut around the consent screen — reviewers look for it. No music or overlays needed.
@@ -178,8 +185,8 @@ approval lands.
 
 ## 6. Search Console + SEO — launch day
 
-1. Search Console: submit `https://<domain>/sitemap.xml`.
-2. Confirm `https://<domain>/robots.txt` lists the sitemap and blocks `/share/`, `/report/`, `/api/`.
+1. Search Console: submit `https://roast-tube-vert.vercel.app/sitemap.xml`.
+2. Confirm `https://roast-tube-vert.vercel.app/robots.txt` lists the sitemap and blocks `/share/`, `/report/`, `/api/`.
 3. Request indexing for `/` and `/scan`.
 4. Enable **Web Analytics** in the Vercel project (the script is already in the layout; enabling
    the product is what makes `/_vercel/insights/script.js` resolve).
@@ -191,7 +198,7 @@ approval lands.
 
 - [ ] Sign-in round-trip on the production domain; cookie is `Secure`, `HttpOnly`, `SameSite=Lax`.
 - [ ] Scan completes; report matches the data; evidence panel opens.
-- [ ] Share PNG downloads; preview matches the PNG; Copy link copies `https://<domain>/share/...`.
+- [ ] Share PNG downloads; preview matches the PNG; Copy link copies `https://roast-tube-vert.vercel.app/share/...`.
 - [ ] Share link opens in a private window; after 24 h it 404s with the styled page.
 - [ ] Seven rapid scans: the 7th gets the “slow down” message, not a provider error.
 - [ ] `/privacy`, `/robots.txt`, `/sitemap.xml`, a random URL (404) all render.
