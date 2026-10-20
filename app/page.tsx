@@ -377,9 +377,11 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                     Read-only access to what you liked, saved and subscribed to. YouTube exposes no
                     viewing history and no time spent, so neither is claimed.
                   </p>
-                  <a href="/api/auth/signout" className="btn btn-ghost mt-6">
-                    Disconnect
-                  </a>
+                  <form action="/api/auth/signout" method="post" className="mt-6">
+                    <button type="submit" className="btn btn-ghost">
+                      Disconnect
+                    </button>
+                  </form>
                 </article>
               ) : configured ? (
                 <article className="card bg-tint p-8">

@@ -248,3 +248,12 @@ describe('the payload type crosses the boundary without its graph', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('sign-out is a state change, not a link', () => {
+  it('posts to /api/auth/signout instead of navigating to it with GET', () => {
+    // GET on that route is a 405 by design. A plain anchor here shipped once and broke the button.
+    const landing = find(APP_AND_COMPONENTS, 'app/page.tsx');
+    expect(landing.source).toContain('<form action="/api/auth/signout" method="post"');
+    expect(landing.source).not.toMatch(/href="\/api\/auth\/signout"/);
+  });
+});
