@@ -85,8 +85,8 @@ const FAQ = [
     a: 'Because a roast that invents a number is just a storyteller. Every factual line points at evidence computed from the library first. If the evidence is not there, the line is not written.',
   },
   {
-    q: 'I do not have an allowed Google account. What can I do here?',
-    a: 'Then there is nothing to scan yet. A live report reads an account the maintainer has added as a test user, so the scan asks you to connect first. There is no sample library to stand in for it.',
+    q: 'Do I need a special Google account?',
+    a: 'No. Any Google account can connect; the only ask is read-only access to your YouTube library. While the app awaits Google verification you may see an "unverified app" warning first: choose Advanced, then continue.',
   },
 ] as const;
 
