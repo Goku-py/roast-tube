@@ -42,7 +42,7 @@ export default async function ScanPage({ searchParams }: PageProps): Promise<Rea
   return (
     <div className="min-h-screen bg-tint">
       <header className="sticky top-0 z-50 border-b border-rule bg-paper">
-        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 px-5 sm:px-6 lg:px-8">
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 px-4 sm:px-6">
           <a href="/" className="flex items-center gap-2">
             <BrandFlame className="h-7 w-7 shrink-0" />
             <span className="text-2xl font-bold tracking-tight text-ink">

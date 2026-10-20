@@ -121,9 +121,9 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
 
   return (
     <div className="min-h-screen">
-      {/* 00 — The nav: logo left; section links and one CTA sit visibly on the right, no drawer. */}
+      {/* 00 — The nav: logo in the left corner; section links and a plain sign-in sit on the right. */}
       <header className="sticky top-0 z-50 border-b border-rule bg-paper">
-        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 px-5 sm:px-6 lg:px-8">
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2">
             <BrandFlame className="h-7 w-7 shrink-0" />
             <span className="text-2xl font-bold tracking-tight text-ink">
@@ -142,8 +142,8 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                 </a>
               ))}
             </nav>
-            <a href="/scan" className="btn btn-primary px-4 py-2 text-sm">
-              Roast my YouTube
+            <a href="/scan" className="text-sm font-semibold text-muted transition-colors hover:text-ink">
+              Sign in
             </a>
           </div>
         </div>
