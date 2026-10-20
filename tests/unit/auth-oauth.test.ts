@@ -21,7 +21,7 @@ import {
   GOOGLE_AUTHORIZE_ENDPOINT,
   GOOGLE_TOKEN_ENDPOINT,
   OAUTH_CALLBACK_PATH,
-  YOUTUBE_SCOPES,
+  AUTH_SCOPES,
 } from '../../src/lib/auth/config';
 import {
   OAUTH_STATE_COOKIE,
@@ -43,7 +43,7 @@ import {
 
 const YOUTUBE_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
 const REDIRECT_URI = 'http://localhost:3000/api/auth/google/callback';
-const TEST_SECRET = 'test-auth-secret';
+const TEST_SECRET = 'test-auth-secret-0123456789abcdefgh';
 const ENV: Record<string, string> = {
   GOOGLE_OAUTH_CLIENT_ID: 'test-client-id',
   GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret',
@@ -151,10 +151,12 @@ describe('the authorize URL', () => {
     expect(url.searchParams.get('include_granted_scopes')).toBe('true');
   });
 
-  it('asks for the read-only YouTube scope and nothing else', () => {
-    expect(YOUTUBE_SCOPES).toEqual([YOUTUBE_SCOPE]);
-    expect(url.searchParams.get('scope')).toBe(YOUTUBE_SCOPE);
-    expect(url.searchParams.get('scope')).toBe(YOUTUBE_SCOPES.join(' '));
+  it('asks for the profile, email, openid and read-only YouTube scopes', () => {
+    expect(AUTH_SCOPES).toContain('openid');
+    expect(AUTH_SCOPES).toContain('email');
+    expect(AUTH_SCOPES).toContain('profile');
+    expect(AUTH_SCOPES).toContain('https://www.googleapis.com/auth/youtube.readonly');
+    expect(url.searchParams.get('scope')).toBe(AUTH_SCOPES.join(' '));
   });
 
   it('never carries the client secret', () => {
@@ -181,6 +183,8 @@ describe('the sealed session cookie', () => {
     refreshToken: 'refresh-token-value',
     expiresAt: 1_700_000_000_000,
     scope: YOUTUBE_SCOPE,
+    name: null,
+    picture: null,
   };
 
   it('round-trips a session', () => {
@@ -249,7 +253,7 @@ describe('the sealed session cookie', () => {
 describe('the token endpoint calls', () => {
   it('exchanges a code and returns the tokens', async () => {
     const fake = fakeFetch(() =>
-      json(200, { access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600, scope: YOUTUBE_SCOPE }),
+      json(200, { access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600, scope: AUTH_SCOPES.join(' ') }),
     );
     const before = Date.now();
 
@@ -266,7 +270,7 @@ describe('the token endpoint calls', () => {
     if (result.kind !== 'success') return;
     expect(result.accessToken).toBe('new-access');
     expect(result.refreshToken).toBe('new-refresh');
-    expect(result.scope).toBe(YOUTUBE_SCOPE);
+    expect(result.scope).toBe(AUTH_SCOPES.join(' '));
     expect(result.expiresAt).toBeGreaterThanOrEqual(before + 3600 * 1000);
     expect(result.expiresAt).toBeLessThanOrEqual(Date.now() + 3600 * 1000);
 
@@ -296,6 +300,28 @@ describe('the token endpoint calls', () => {
     });
 
     expect(result.kind).toBe('transient-failure');
+  });
+
+  it('accepts the canonical scope grant Google returns for the shorthand names', async () => {
+    // Requested `email profile`; Google reports the grant in full URL form with no bare names.
+    const fake = fakeFetch(() =>
+      json(200, {
+        access_token: 'canonical-access',
+        refresh_token: 'canonical-refresh',
+        expires_in: 3600,
+        scope: `openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile ${YOUTUBE_SCOPE}`,
+      }),
+    );
+    const result = await exchangeCode({
+      clientId: 'cid',
+      clientSecret: 'secret',
+      redirectUri: REDIRECT_URI,
+      code: 'the-code',
+      verifier: 'the-verifier',
+      fetch: fake.fetch,
+    });
+
+    expect(result.kind).toBe('success');
   });
 
   it.each([400, 401, 403])('maps %i to reconnect-required', async (status) => {
@@ -445,7 +471,7 @@ describe('GET /api/auth/google', () => {
     const url = new URL(location ?? '');
     expect(`${url.origin}${url.pathname}`).toBe(GOOGLE_AUTHORIZE_ENDPOINT);
     expect(url.searchParams.get('redirect_uri')).toBe(REDIRECT_URI);
-    expect(url.searchParams.get('scope')).toBe(YOUTUBE_SCOPE);
+    expect(url.searchParams.get('scope')).toBe(AUTH_SCOPES.join(' '));
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
 
     const stateCookie = cookieValue(response, OAUTH_STATE_COOKIE);
@@ -553,10 +579,29 @@ describe('GET /api/auth/google/callback', () => {
     expect(fake.calls).toEqual([]);
   });
 
+  it('turns an incomplete grant away instead of sealing a session', async () => {
+    useTestEnv();
+    // The consent screen lets a visitor uncheck a requested permission; a grant without
+    // youtube.readonly cannot produce a report, so it must not become a session.
+    const fake = fakeFetch(() =>
+      json(200, { access_token: 'partial', refresh_token: 'partial-refresh', expires_in: 3600, scope: 'openid email profile' }),
+    );
+    vi.stubGlobal('fetch', fake.fetch);
+    const { state, cookies } = flowCookies();
+
+    const response = await callbackRoute(callbackRequest(`?code=the-code&state=${state}`, cookies));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:3000/?auth=scope-rejected&reason=requested-scope-missing',
+    );
+    expect(cookieValue(response, SESSION_COOKIE_NAME)).toBeNull();
+  });
+
   it('seals a session on a successful exchange and redirects home', async () => {
     useTestEnv();
     const fake = fakeFetch(() =>
-      json(200, { access_token: 'granted-access', refresh_token: 'granted-refresh', expires_in: 3600, scope: YOUTUBE_SCOPE }),
+      json(200, { access_token: 'granted-access', refresh_token: 'granted-refresh', expires_in: 3600, scope: AUTH_SCOPES.join(' ') }),
     );
     vi.stubGlobal('fetch', fake.fetch);
     const { state, verifier, cookies } = flowCookies();
@@ -572,7 +617,7 @@ describe('GET /api/auth/google/callback', () => {
     const session = openSession(sealed ?? '', TEST_SECRET);
     expect(session?.accessToken).toBe('granted-access');
     expect(session?.refreshToken).toBe('granted-refresh');
-    expect(session?.scope).toBe(YOUTUBE_SCOPE);
+    expect(session?.scope).toBe(AUTH_SCOPES.join(' '));
     expect(session?.expiresAt).toBeGreaterThan(Date.now());
 
     // The verifier that was actually sent to Google is the one in the flow cookie.
@@ -627,17 +672,21 @@ describe('GET /api/auth/google/callback', () => {
 });
 
 describe('the sign-out route', () => {
-  it('clears the session cookie and redirects home for POST and GET', async () => {
+  it('clears the session cookie and redirects home for POST', async () => {
     const post = await signOutPost(new NextRequest('http://localhost:3000/api/auth/signout', { method: 'POST' }));
-    const get = await signOutGet(new NextRequest('http://localhost:3000/api/auth/signout'));
 
-    for (const response of [post, get]) {
-      expect(response.status).toBe(303);
-      expect(response.headers.get('location')).toBe('http://localhost:3000/');
-      const header = response.headers.getSetCookie().find((line) => line.startsWith(`${SESSION_COOKIE_NAME}=`));
-      expect(header).toBeDefined();
-      // Deletion is expressed by an epoch expiry; there is no usable value left in the header.
-      expect(header).toContain('Expires=Thu, 01 Jan 1970');
-    }
+    expect(post.status).toBe(303);
+    expect(post.headers.get('location')).toBe('http://localhost:3000/');
+    const header = post.headers.getSetCookie().find((line) => line.startsWith(`${SESSION_COOKIE_NAME}=`));
+    expect(header).toBeDefined();
+    // Deletion is expressed by an epoch expiry; there is no usable value left in the header.
+    expect(header).toContain('Expires=Thu, 01 Jan 1970');
+  });
+
+  it('rejects GET sign-out with 405 (state-changing actions are POST-only)', async () => {
+    const get = await signOutGet(new NextRequest('http://localhost:3000/api/auth/signout'));
+    expect(get.status).toBe(405);
+    // No cookie is cleared on a GET — no side effects from top-level navigation.
+    expect(get.headers.getSetCookie().some((line) => line.startsWith(`${SESSION_COOKIE_NAME}=`))).toBe(false);
   });
 });

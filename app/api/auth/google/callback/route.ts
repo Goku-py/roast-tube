@@ -14,11 +14,12 @@
  */
 
 import { type NextRequest, NextResponse } from 'next/server';
-import { readAuthConfig } from '@/lib/auth/config';
+import { authOrigin, readAuthConfig, AUTH_SCOPES } from '@/lib/auth/config';
 import {
   OAUTH_STATE_COOKIE,
   OAUTH_VERIFIER_COOKIE,
   exchangeCode,
+  grantedScopeIsWithin,
   stateMatches,
 } from '@/lib/auth/oauth';
 import { SESSION_COOKIE_NAME, sealSession, sessionCookieOptions } from '@/lib/auth/session';
@@ -44,7 +45,7 @@ function rejected(request: NextRequest, code: string, message: string): NextResp
 }
 
 function backToLanding(request: NextRequest, indicator: string, reason: string): NextResponse {
-  const target = new URL('/', request.url);
+  const target = new URL('/', authOrigin());
   target.searchParams.set('auth', indicator);
   target.searchParams.set('reason', safeReason(reason));
   return clearing(NextResponse.redirect(target));
@@ -99,7 +100,32 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   });
 
   if (result.kind === 'success') {
-    const response = clearing(NextResponse.redirect(new URL('/', request.url)));
+    // grantedScopeIsWithin is a superset check: extra previously granted scopes (include_granted_scopes)
+    // are fine, but if anything we ASKED for is missing — consent screens let the visitor uncheck —
+    // the report cannot run, so the consent is turned away and the reason says which side failed.
+    if (!grantedScopeIsWithin(AUTH_SCOPES, result.scope)) {
+      return backToLanding(request, 'scope-rejected', 'requested-scope-missing');
+    }
+
+    // Fetch the visitor's Google profile so shareable cards can show their name and picture.
+    let name: string | null = null;
+    let picture: string | null = null;
+    try {
+      const profile = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: { Authorization: `Bearer ${result.accessToken}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (profile.ok) {
+        const data = (await profile.json()) as { name?: unknown; picture?: unknown };
+        if (typeof data.name === 'string') name = data.name;
+        if (typeof data.picture === 'string') picture = data.picture;
+      }
+    } catch {
+      // Profile is a nicety, not a requirement: a failed fetch leaves name/picture as null.
+    }
+
+    const response = clearing(NextResponse.redirect(new URL('/', authOrigin())));
     response.cookies.set({
       ...sessionCookieOptions(),
       name: SESSION_COOKIE_NAME,
@@ -109,6 +135,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           refreshToken: result.refreshToken,
           expiresAt: result.expiresAt,
           scope: result.scope,
+          name,
+          picture,
         },
         config.secret,
       ),

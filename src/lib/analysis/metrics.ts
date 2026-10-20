@@ -283,6 +283,7 @@ function buildConcentration(activity: SanitizedActivity) {
         : {
             channelId: top.channelId.length > 0 ? top.channelId : topKey ?? 'unknown',
             channelTitle: top.channelTitle.length > 0 ? top.channelTitle : 'an unnamed channel',
+            count: top.count,
           },
     topChannelShare: ratio(topCount, total),
     herfindahl: round(herfindahl),

@@ -190,7 +190,7 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
         title: 'One channel owns a chunk of your likes',
         detail:
           `${top.channelTitle} is ` +
-          `${pct(signalSet.concentration.topChannelShare * totalLikes, totalLikes)}% of your liked ` +
+          `${pct(top.count, totalLikes)}% of your liked ` +
           `videos. You have liked videos from ${fmt(signalSet.counts.distinctLikedChannels)} channels, ` +
           `and one of them owns that much of the shelf.`,
         evidenceIds: [evidenceIds.topChannel(), evidenceIds.counts()],
@@ -247,7 +247,11 @@ export function buildRedFlags(signalSet: SignalSet, availableEvidenceIds: Readon
       detail:
         `${pct(memes.likedMatchCount, totalLikes)}% of your liked videos ` +
         `(${fmt(memes.likedMatchCount)}) carry titles that read like memes, compilations or fails.` +
-        (memes.sampleTitles[0] ? ` Example: "${memes.sampleTitles[0]}".` : ''),
+        // Escape double quotes so a title can never break out of the quoted example and inject
+        // prompt text. The example is optional copy; the rest of the detail passes through.
+        (memes.sampleTitles[0]
+          ? ` Example: "${memes.sampleTitles[0].replace(/"/g, "'")}".`
+          : ''),
       evidenceIds: [evidenceIds.keyword('meme'), evidenceIds.counts()],
     });
   }

@@ -62,7 +62,6 @@ describe('the report dashboard renders the promised sections', () => {
 
     expect(payload.demo.provenance).toBe('live');
     expect(markup).toContain('Live account · your own library');
-    expect(markup).toContain('Case file · live');
   });
 
   it('shows the score, the band, and every score component label', async () => {
@@ -78,8 +77,8 @@ describe('the report dashboard renders the promised sections', () => {
   it('shows the archetype the backend selected', async () => {
     const { payload, markup } = await render('productivity-procrastinator');
 
+    // The label carries the archetype for readers; the raw id is payload-level data, not page copy.
     expect(markup).toContain(payload.archetype.label);
-    expect(markup).toContain(payload.archetype.id);
   });
 
   it('lists the evidence ids a reader can check the roast against', async () => {
@@ -132,11 +131,11 @@ describe('the report dashboard renders the promised sections', () => {
     expect(markup).toContain('No Gemini API key');
   });
 
-  it('says the report was written without a model when the template produced it', async () => {
-    const { payload, markup } = await render('productivity-procrastinator');
+  it('still discloses the engine in the payload when the template produced it', async () => {
+    const { payload } = await render('productivity-procrastinator');
 
+    // The visible masthead is now reader-facing copy; the provenance stays in the payload.
     expect(payload.roast.source).toBe('template');
-    expect(markup).toContain('no model');
   });
 });
 

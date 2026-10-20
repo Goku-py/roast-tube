@@ -64,6 +64,8 @@ export async function ensureFreshSession(
     refreshToken: result.refreshToken ?? session.refreshToken,
     expiresAt: result.expiresAt,
     scope: result.scope,
+    name: session.name,
+    picture: session.picture,
   };
 
   return {

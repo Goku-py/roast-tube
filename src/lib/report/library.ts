@@ -11,8 +11,10 @@
  * ever enters this module.
  */
 
+import { createHash } from 'node:crypto';
 import { analyze } from '../analysis/index';
 import type { AnalysisResult, AnalysisWarning, RawActivity } from '../analysis/types';
+import type { Session } from '../auth/session';
 import { generateRoast } from '../ai/generate';
 import { buildReportPayload, type DemoLabel, type ReportPayload } from './payload';
 
@@ -51,8 +53,25 @@ const cache = new Map<string, CacheEntry>();
 // Upgrade to a shared store keyed on a resolved user id if this ever runs on a fleet.
 
 /**
+ * A hash of the session's credentials plus the resolved time zone: one cache entry per account per
+ * zone, so a zone change within 24h stops serving the previous zone's report. The zone is hashed
+ * before it ever touches the map, so a hostile or oversized zone string cannot multiply keys — the
+ * map is capped at 50 entries no matter what the caller sends.
+ *
+ * An empty refresh token falls back to the access token, so sessions with an empty refresh token do
+ * not all collapse onto `sha256('')`.
+ */
+export function cacheKeyFor(session: Session, timeZone: string): string {
+  return createHash('sha256')
+    .update(session.refreshToken || session.accessToken)
+    .update('\0')
+    .update(timeZone)
+    .digest('hex');
+}
+
+/**
  * A payload cached for this account, or null. The route consults it *before* reading YouTube, so a
- * repeat visit inside the window makes no provider call at all.
+ * repeat visit inside the cache window makes no provider call at all.
  */
 export function cachedLibraryReport(cacheKey: string, now: number = Date.now()): ReportPayload | null {
   const entry = cache.get(cacheKey);

@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../../src/lib/analysis/index';
 import { renderTemplateRoast } from '../../src/lib/ai/template';
-import { buildReportPayload, SCORE_COMPONENT_LABELS } from '../../src/lib/report/payload';
+import { buildReportPayload, ReportPayloadSchema, SCORE_COMPONENT_LABELS, ShareCardSchema } from '../../src/lib/report/payload';
 import type { DemoLabel, ReportPayload } from '../../src/lib/report/payload';
 import { runLibraryReport } from '../../src/lib/report/library';
 import { FIXTURES, FIXTURES_BY_NAME } from '../fixtures/synthetic';
@@ -125,6 +125,53 @@ describe('the payload is a projection, not a spread', () => {
 function analysisScore(fixture: SyntheticFixture): number {
   return analyze({ activity: fixture.activity, timeZone: fixture.timeZone }).score.score;
 }
+
+describe('the payload takes the score and the archetype from the backend, not from the prose', () => {
+  it('ignores a score and an archetype in the roast that disagree with the analysis', () => {
+    const fixture = FIXTURES_BY_NAME.rankedMenace;
+    const analysis = analyze({ activity: fixture.activity, timeZone: fixture.timeZone });
+    const prose = renderTemplateRoast(analysis);
+
+    // `RoastReport` carries both fields, so the projection has a choice about which to read. The
+    // template path always agrees with the analysis, which is why this needs a roast that does not.
+    const payload = buildReportPayload(
+      analysis,
+      {
+        ...prose,
+        score: 999,
+        archetype: { id: 'balanced-viewer', label: 'The Prose Chose This', score: 1 },
+      },
+      demoLabel(fixture),
+    );
+
+    expect(payload.score).toBe(analysis.score.score);
+    expect(payload.score).not.toBe(999);
+    expect(payload.archetype).toEqual(analysis.archetype);
+    expect(payload.archetype.id).toBe('ranked-menace');
+    expect(payload.archetype.id).not.toBe('balanced-viewer');
+  });
+});
+
+describe('the payload survives the share-boundary schemas unchanged', () => {
+  // The share route validates incoming payloads against these schemas, so the payload the server
+  // built must be the same shape it will later accept back — checked on every fixture.
+  it.each(FIXTURES.map((fixture) => fixture.name))('%s validates against ReportPayloadSchema', (name) => {
+    const fixture = FIXTURES.find((entry) => entry.name === name);
+    expect(fixture).toBeDefined();
+    if (fixture === undefined) return;
+
+    const payload = payloadFor(fixture);
+    const parsed = ReportPayloadSchema.safeParse(payload);
+    expect(parsed.success).toBe(true);
+
+    const card = {
+      score: payload.score,
+      headline: payload.roast.headline.text,
+      archetype: { id: payload.archetype.id, label: payload.archetype.label },
+    };
+    expect(ShareCardSchema.safeParse(card).success).toBe(true);
+  });
+});
 
 describe('no synthetic fixture leaks a raw YouTube record into the payload', () => {
   it.each(FIXTURES.map((fixture) => fixture.name))('%s', async (name) => {

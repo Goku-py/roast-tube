@@ -12,8 +12,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from '../../app/api/analyze/library/route';
+import { analyze } from '../../src/lib/analysis/index';
 import { SESSION_COOKIE_NAME, sealSession } from '../../src/lib/auth/session';
 import { resetLibraryReportCache } from '../../src/lib/report/library';
+import { resetShareStore } from '../../src/lib/share/store';
 import type { RawActivity } from '../../src/lib/analysis/types';
 import type { ReportPayload } from '../../src/lib/report/payload';
 import { collectActivity } from '../../src/lib/youtube/adapt';
@@ -23,7 +25,7 @@ vi.mock('@/lib/youtube/adapt', () => ({ collectActivity: vi.fn() }));
 
 const collect = vi.mocked(collectActivity);
 
-const ENV_KEYS = ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'AUTH_SECRET'] as const;
+const ENV_KEYS = ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'AUTH_SECRET', 'BASE_URL'] as const;
 const GEMINI_KEY = 'GEMINI_API_KEY';
 const SECRET = 'test-secret-that-is-never-used-anywhere-real';
 
@@ -46,6 +48,7 @@ beforeEach(() => {
   }
   tokenRequests = [];
   resetLibraryReportCache();
+  resetShareStore();
   collect.mockReset();
 });
 
@@ -78,7 +81,7 @@ function answerToken(status: number, body: unknown): void {
 
 function cookieFor(expiresAt: number, refreshToken: string | null = REFRESH_TOKEN): string {
   return sealSession(
-    { accessToken: ACCESS_TOKEN, refreshToken, expiresAt, scope: SCOPE },
+    { accessToken: ACCESS_TOKEN, refreshToken, expiresAt, scope: SCOPE, name: null, picture: null },
     SECRET,
   );
 }
@@ -130,6 +133,20 @@ describe('POST /api/analyze/library', () => {
     expect(collect).not.toHaveBeenCalled();
   });
 
+  it('treats an unopenable cookie as signed out and never touches Google', async () => {
+    configure();
+    answerToken(200, { access_token: RENEWED_TOKEN, expires_in: 3600 });
+    collect.mockResolvedValue({ activity: activity(), warnings: [] });
+
+    const response = await post('not-a-session');
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toContain('auth=required');
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(collect).not.toHaveBeenCalled();
+    expect(tokenRequests).toEqual([]);
+  });
+
   it('treats a revoked grant as a reconnect, and clears the dead cookie', async () => {
     configure();
     answerToken(401, { error: 'invalid_grant' });
@@ -158,6 +175,22 @@ describe('POST /api/analyze/library', () => {
     expect(collect).not.toHaveBeenCalled();
   });
 
+  it('gives the share link an absolute origin taken from BASE_URL, not the request host', async () => {
+    configure();
+    process.env['BASE_URL'] = 'https://roast.example';
+    collect.mockResolvedValue({ activity: activity(), warnings: [] });
+
+    const response = await post(cookieFor(Date.now() + HOUR), '?timeZone=UTC');
+
+    expect(response.status).toBe(200);
+    const { shareId, shareUrl } = (await response.json()) as {
+      shareId: string | null;
+      shareUrl: string | null;
+    };
+    expect(shareId).not.toBeNull();
+    expect(shareUrl).toBe(`https://roast.example/share/${shareId}`);
+  });
+
   it('renders the live report and re-sets the cookie after a successful refresh', async () => {
     configure();
     answerToken(200, { access_token: RENEWED_TOKEN, expires_in: 3600 });
@@ -174,7 +207,10 @@ describe('POST /api/analyze/library', () => {
     // The renewed token is the one that was used, not the stale one.
     expect(collect).toHaveBeenCalledWith({ accessToken: RENEWED_TOKEN });
 
-    const payload = (await response.json()) as ReportPayload;
+    const { payload } = (await response.json()) as {
+      payload: ReportPayload;
+      shareId: string | null;
+    };
     expect(payload.demo.fixture).toBe('live');
     expect(payload.demo.provenance).toBe('live');
     expect(payload.counts.total).toBeGreaterThan(0);
@@ -197,7 +233,10 @@ describe('POST /api/analyze/library', () => {
 
     const response = await post(cookieFor(Date.now() + HOUR));
 
-    const payload = (await response.json()) as ReportPayload;
+    const { payload } = (await response.json()) as {
+      payload: ReportPayload;
+      shareId: string | null;
+    };
     expect(response.status).toBe(200);
     expect(payload.warnings.map((warning) => warning.code)).toContain('likes-missing-metadata');
   });
@@ -226,6 +265,110 @@ describe('POST /api/analyze/library', () => {
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
     expect(collect).toHaveBeenCalledTimes(1);
-    expect(await second.json()).toEqual(await first.json());
+    const firstBody = await first.json();
+    const secondBody = await second.json();
+    expect(secondBody.payload).toEqual(firstBody.payload);
+    // Same report → same link: the share store keys entries by payload digest,
+    // so a cached repeat reuses the share id instead of minting a new one.
+    expect(secondBody.shareId).toEqual(firstBody.shareId);
+  });
+
+  it('re-fetches when the time zone changes inside the cache window', async () => {
+    configure();
+    collect.mockResolvedValue({ activity: activity(), warnings: [] });
+    const cookie = cookieFor(Date.now() + HOUR);
+
+    const first = await post(cookie, '?timeZone=UTC');
+    const second = await post(cookie, '?timeZone=America/New_York');
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(collect).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores the request body, so a caller cannot feed records in or name an account', async () => {
+    configure();
+    // The session's own library, which is the only thing this route may ever read.
+    const own = activity();
+    collect.mockResolvedValue({ activity: own, warnings: [] });
+
+    const smuggled = FIXTURES_BY_NAME.rankedMenace.activity;
+    const response = await POST(
+      new NextRequest('http://localhost:3000/api/analyze/library', {
+        method: 'POST',
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${cookieFor(Date.now() + HOUR)}` },
+        body: JSON.stringify({
+          activity: smuggled,
+          accessToken: 'a-token-of-the-callers-choosing',
+          account: 'someone-else',
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    // The only record source is the session's token, never the body.
+    expect(collect).toHaveBeenCalledTimes(1);
+    expect(collect).toHaveBeenCalledWith({ accessToken: ACCESS_TOKEN });
+
+    const { payload } = (await response.json()) as {
+      payload: ReportPayload;
+      shareId: string | null;
+    };
+    const ownCounts = analyze({ activity: own, timeZone: '' }).signalSet.counts;
+    const smuggledCounts = analyze({ activity: smuggled, timeZone: '' }).signalSet.counts;
+
+    // The two libraries really are distinguishable, so the comparison below means something.
+    expect(smuggledCounts.total).not.toBe(ownCounts.total);
+    expect(payload.counts).toEqual(ownCounts);
+    expect(JSON.stringify(payload)).not.toContain('someone-else');
+    expect(JSON.stringify(payload)).not.toContain('a-token-of-the-callers-choosing');
+  });
+
+  it('treats a structurally valid cookie sealed with a foreign key as signed out', async () => {
+    configure();
+    const forged = sealSession(
+      { accessToken: 'forged-access-token', refreshToken: 'forged-refresh-token', expiresAt: Date.now() + HOUR, scope: SCOPE, name: null, picture: null },
+      'a-key-the-attacker-chose',
+    );
+    collect.mockResolvedValue({ activity: activity(), warnings: [] });
+
+    const response = await post(forged);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toContain('auth=required');
+    expect(collect).not.toHaveBeenCalled();
+    // Nothing was renewed either: an unopenable cookie is not a session to refresh.
+    expect(tokenRequests).toEqual([]);
+  });
+
+  it('never serves one account the report cached for another', async () => {
+    configure();
+    const other = FIXTURES_BY_NAME.rankedMenace.activity;
+    collect
+      .mockResolvedValueOnce({ activity: activity(), warnings: [] })
+      .mockResolvedValueOnce({ activity: other, warnings: [] });
+
+    const first = await post(cookieFor(Date.now() + HOUR, 'refresh-token-for-the-first-account'));
+    const second = await post(cookieFor(Date.now() + HOUR, 'refresh-token-for-the-second-account'));
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(collect).toHaveBeenCalledTimes(2);
+
+    const { payload: firstPayload } = (await first.json()) as {
+      payload: ReportPayload;
+      shareId: string | null;
+    };
+    const { payload: secondPayload } = (await second.json()) as {
+      payload: ReportPayload;
+      shareId: string | null;
+    };
+
+    // The two fixtures have different totals, so a shared cache entry would be visible here.
+    expect(analyze({ activity: other, timeZone: '' }).signalSet.counts.total).not.toBe(
+      analyze({ activity: activity(), timeZone: '' }).signalSet.counts.total,
+    );
+    expect(firstPayload.counts).toEqual(analyze({ activity: activity(), timeZone: '' }).signalSet.counts);
+    expect(secondPayload.counts).toEqual(analyze({ activity: other, timeZone: '' }).signalSet.counts);
   });
 });

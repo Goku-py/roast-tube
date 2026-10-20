@@ -45,7 +45,7 @@ function configure(overrides: Partial<Record<Key, string>> = {}): void {
   const values: Partial<Record<Key, string>> = {
     GOOGLE_OAUTH_CLIENT_ID: 'test-client-id',
     GOOGLE_OAUTH_CLIENT_SECRET: 'test-client-secret',
-    AUTH_SECRET: 'test-auth-secret',
+    AUTH_SECRET: 'test-auth-secret-0123456789abcdefgh',
     ...overrides,
   };
   for (const key of KEYS) {
@@ -74,14 +74,20 @@ describe('readAuthConfig', () => {
     }
   });
 
+  it('is null when AUTH_SECRET is shorter than 32 characters, so short secrets fail closed', () => {
+    configure({ AUTH_SECRET: 'short' });
+    expect(readAuthConfig()).toBeNull();
+    expect(isAuthConfigured()).toBe(false);
+  });
+
   it('returns the trimmed configuration when all three required values are set', () => {
     configure({ GOOGLE_OAUTH_CLIENT_ID: '  test-client-id  ' });
-    vi.stubEnv('AUTH_SECRET', ' test-auth-secret ');
+    vi.stubEnv('AUTH_SECRET', ' test-auth-secret-0123456789abcdefgh ');
 
     expect(readAuthConfig()).toEqual({
       clientId: 'test-client-id',
       clientSecret: 'test-client-secret',
-      secret: 'test-auth-secret',
+      secret: 'test-auth-secret-0123456789abcdefgh',
       redirectUri: 'http://localhost:3000/api/auth/google/callback',
     });
     expect(isAuthConfigured()).toBe(true);
@@ -103,16 +109,20 @@ describe('readAuthConfig', () => {
 
   it('reads an explicit environment record without touching process.env', () => {
     expect(readAuthConfig({})).toBeNull();
-    expect(readAuthConfig({ GOOGLE_OAUTH_CLIENT_ID: 'a', GOOGLE_OAUTH_CLIENT_SECRET: 'b', AUTH_SECRET: 'c' })).toEqual({
+    expect(readAuthConfig({
+      GOOGLE_OAUTH_CLIENT_ID: 'a',
+      GOOGLE_OAUTH_CLIENT_SECRET: 'b',
+      AUTH_SECRET: 'test-auth-secret-0123456789abcdefgh',
+    })).toEqual({
       clientId: 'a',
       clientSecret: 'b',
-      secret: 'c',
+      secret: 'test-auth-secret-0123456789abcdefgh',
       redirectUri: 'http://localhost:3000/api/auth/google/callback',
     });
   });
 
   it('never returns a partially trimmed secret', () => {
-    configure({ AUTH_SECRET: '  spaced-secret\n' });
-    expect(readAuthConfig()?.secret).toBe('spaced-secret');
+    configure({ AUTH_SECRET: '  spaced-secret-0123456789abcdefgh\n' });
+    expect(readAuthConfig()?.secret).toBe('spaced-secret-0123456789abcdefgh');
   });
 });

@@ -163,7 +163,9 @@ export function findUnsupportedNumbers(text: string, allowed: ReadonlySet<string
     if (!allowed.has(raw.replace(/,/g, ''))) found.add(raw);
   };
 
-  // Bare counts of three or more digits.
+  // Bare counts of three or more digits. One- and two-digit invented metrics ("2 AM", "top 5") pass
+  // here: they are ordinary speech, and rejecting them throws away good lines. Score-context numbers
+  // are bound to the backend-computed score in generate.ts (I1, handled elsewhere), not re-derived here.
   for (const match of text.matchAll(/\d[\d,]{2,}/g)) check(match[0]);
 
   // A percentage or a stated score is a claim of measurement whatever its width, so "97%" and
@@ -222,9 +224,16 @@ function renderCounts(analysis: AnalysisResult): string {
   return lines.map((line) => `- ${line}`).join('\n');
 }
 
+function sanitizeLabel(label: string): string {
+  // Controls and newlines are the only characters in an evidence label that could break out of the
+  // `- [id] (kind) label value=...` line structure the model reads. Strip them at the prompt boundary;
+  // downstream `compose` already drops lines carrying `<…>`, URLs, control and bidi characters.
+  return label.replace(/[\x00-\x1f\x7f-\x9f]/g, '');
+}
+
 function renderEvidence(evidence: readonly Evidence[]): string {
   return evidence
-    .map((record) => `- [${record.id}] (${record.kind}) ${record.label} value=${String(record.value)}`)
+    .map((record) => `- [${record.id}] (${record.kind}) ${sanitizeLabel(record.label)} value=${String(record.value)}`)
     .join('\n');
 }
 
@@ -243,6 +252,14 @@ function renderFlags(flags: readonly RedFlag[]): string {
  * it must not be shown to the model or shipped in a report — this strips it in both paths.
  */
 export function stripQuotedExample(detail: string): string {
+  // `flag:meme-diet` quotes a liked video's title: ` Example: "dank memes compilation number seven".`.
+  // The whole example is raw YouTube data and is removed, not redacted. A title that itself contains a
+  // quote pushes the detail past the opening and closing quote, so the `"..."` bound can no longer be
+  // trusted to find where the example ends — drop the whole example segment rather than leave a
+  // fractured quote behind.
+  if ((detail.match(/"/g) ?? []).length > 2) {
+    return detail.replace(/\s*Example:.*/g, '').trim();
+  }
   return detail.replace(/\s*Example:\s*"[^"]*"\.?/g, '').trim();
 }
 

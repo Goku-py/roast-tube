@@ -63,8 +63,18 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
+/** C0/C1 controls, bidi overrides and isolates, zero-width marks and the BOM are stripped; newlines
+ * collapse to a space. Applied at the `asString`/`asNonEmptyString` boundary so `title`,
+ * `channelTitle` and `categoryId` can never smuggle control characters into metrics, evidence or
+ * prompts. */
+const DIRTY_CHAR_RE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200d\u202a-\u202e\u2066-\u2069\ufeff]/g;
+
+function cleanString(value: string): string {
+  return value.replace(DIRTY_CHAR_RE, (ch) => (ch === '\n' || ch === '\r' ? ' ' : ''));
+}
+
 function asString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
+  return typeof value === 'string' ? cleanString(value).trim() : '';
 }
 
 function asNonEmptyString(value: unknown): string | null {
@@ -90,13 +100,15 @@ function asOptionalCount(value: unknown): number | null {
   return coerceNumeric(value);
 }
 
+/** Only an explicit ISO shape is accepted, and a time component must carry its own offset. An
+ * offset-less timestamp is read in the runtime's local zone, so the same input would land in
+ * different hour buckets on different machines. Every real YouTube timestamp carries one; anything
+ * else is reported as unparseable rather than order-of-machine. */
+const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2}))?$/;
+
 export function parseDateMs(value: unknown): number | null {
   const s = asString(value);
-  if (s.length === 0) return null;
-  // A timestamp that carries a time but no offset is interpreted in the runtime's local zone, so the
-  // same input would land in different hour buckets on different machines. Every real YouTube
-  // timestamp carries one; anything else is reported as unparseable rather than order-of-machine.
-  if (/\d{2}:\d{2}/.test(s) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) return null;
+  if (s.length === 0 || !ISO_WITH_OFFSET.test(s)) return null;
   const ms = Date.parse(s);
   return Number.isFinite(ms) ? ms : null;
 }
@@ -319,7 +331,9 @@ export function sanitizeActivity(input: unknown): SanitizedActivity {
       title: asString(record['title']),
       // `itemCount` is the only count the API reports, and the adapter does not page playlist contents,
       // so the declared total is passed through verbatim — never inflated, never shrunk to a page size.
-      itemCount: asCount(record['itemCount'], 0),
+      // Bound to a safe integer so any sum of playlist totals stays finite and serializable: two
+      // playlists at 1e308 would otherwise add to Infinity, which JSON serializes as `null`.
+      itemCount: Math.min(asCount(record['itemCount'], 0), Number.MAX_SAFE_INTEGER),
     });
   }
 

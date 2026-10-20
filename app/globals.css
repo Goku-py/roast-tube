@@ -1,29 +1,33 @@
 @import 'tailwindcss';
 
 /*
- * RoastTube's design system.
+ * RoastTube's design system — soft, playful, fun by default.
  *
- * One warm palette on a light canvas: white cards with soft elevation, a single sans family in
- * several weights, orange as the only accent. Elevation does the work a rule used to do.
+ * The look is light, approachable and a little irreverent: off-white canvas, charcoal text,
+ * vermilion/ember accent for energy, and cards with borders + soft shadows instead of fill-only
+ * tiles. Everything is set in Inter, a highly readable soft sans, in two weights (400 and 600).
  *
- * Every colour pairing is chosen to clear WCAG AA at the size it is actually used, because the
- * accessibility suite runs axe over four surfaces. That is why there are two oranges: `vermilion`
- * for large display type and decoration, and `vermilion-ink` for small text on white.
+ * The product is light-theme only: `:root` is the only theme. There is no toggle, no stored
+ * preference and no dark palette.
+ *
+ * Every colour pairing clears WCAG AA at the size it is used, because the accessibility suite runs
+ * axe over the pages.
  */
 
 @theme {
-  /* Surfaces */
-  --color-paper: #f9fafb;
-  --color-paper-2: #f3f4f6;
+  /* The only theme: the light palette. */
+  --color-paper: #fafaf9;
+  --color-paper-2: #f4f5f7;
   --color-white: #ffffff;
+  /* The card fill: sits clearly between the canvas and paper-2 bands. */
+  --color-tile: #ffffff;
 
-  /* Text and hairlines */
-  --color-ink: #111827;
-  --color-ink-2: #374151;
+  --color-ink: #1f2937;
+  --color-ink-2: #4b5563;
   --color-muted: #4b5563;
-  --color-rule: #e5e7eb;
+  --color-rule: #e4e7ee;
+  --color-line: #e4e7ee;
 
-  /* Accent. `vermilion` is 3.5:1 on white — display sizes only. `vermilion-ink` is 7.3:1. */
   --color-vermilion: #ea580c;
   --color-vermilion-ink: #9a3412;
   --color-brass: #b45309;
@@ -32,10 +36,16 @@
   --color-tint: #fff7ed;
   --color-tint-2: #ffedd5;
 
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-cover: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Card radius and shadow. */
+  --radius-card: 16px;
+  --shadow-card: 0 4px 12px -2px rgba(31, 41, 55, 0.06);
+  --shadow-card-hover: 0 8px 20px -4px rgba(31, 41, 55, 0.1);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-cover: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.55;
@@ -44,18 +54,19 @@
   --text-title: 1.25rem;
   --text-title--line-height: 1.3;
   --text-headline: 1.875rem;
-  --text-headline--line-height: 1.15;
-  --text-headline--letter-spacing: -0.02em;
-  --text-hero: clamp(2.5rem, 6vw, 4.5rem);
-  --text-hero--line-height: 1.05;
-  --text-hero--letter-spacing: -0.03em;
-  --text-cover: clamp(3.5rem, 10vw, 7rem);
-  --text-cover--line-height: 0.92;
-  --text-cover--letter-spacing: -0.04em;
+  --text-headline--line-height: 1.2;
+  /* One dominant element per screen: the headline is it. Restrained, editorial scale. */
+  --text-hero: clamp(2rem, 6vw, 4.5rem);
+  --text-hero--line-height: 1.1;
+  --text-hero--letter-spacing: -0.02em;
+  --text-cover: clamp(3rem, 10vw, 6rem);
+  --text-cover--line-height: 1.1;
+  --text-cover--letter-spacing: -0.02em;
 }
 
 @layer base {
-  html {
+  :root {
+    color-scheme: light;
     font-family: var(--font-sans);
     color: var(--color-ink);
     scroll-behavior: smooth;
@@ -64,12 +75,19 @@
   body {
     min-height: 100vh;
     background-color: var(--color-paper);
+    color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
   }
 
+  /*
+   * Every heading is set in Inter, with two weights available. Body text stays at 400;
+   * headings use 600 for hierarchy instead of synthetic bold.
+   */
   h1,
   h2,
   h3 {
+    font-family: var(--font-serif);
+    font-weight: 600;
     text-wrap: balance;
   }
 
@@ -100,62 +118,36 @@
 }
 
 @layer components {
-  /* The band that carries the hero and the closing call to action. Dark enough at both ends for
-     white text to clear AA across the whole sweep. */
-  .gradient-bg {
-    background-image: linear-gradient(135deg, var(--color-ember) 0%, #b91c1c 100%);
-  }
-
-  .heat-glow {
-    box-shadow: 0 10px 25px -5px rgb(194 65 12 / 0.45);
-  }
-
-  /* Cards */
-  .fragment {
-    background-color: var(--color-white);
-    border: 1px solid var(--color-rule);
-    border-radius: 1rem;
-    box-shadow: 0 10px 15px -3px rgb(17 24 39 / 0.08), 0 4px 6px -4px rgb(17 24 39 / 0.08);
-  }
-
+  /*
+   * The card: a bordered tile with a soft shadow. The border + shadow separate it from
+   * the page, replacing the old fill-only `.surface` approach.
+   */
+  .card,
+  .surface,
+  .fragment,
   .fragment-white {
-    background-color: var(--color-white);
+    background-color: var(--color-tile);
     border: 1px solid var(--color-rule);
-    border-radius: 1.5rem;
-    box-shadow: 0 25px 50px -12px rgb(17 24 39 / 0.18);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
   }
 
-  .card-hover {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  .card:hover,
+  .surface:hover {
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--color-vermilion);
   }
 
-  .card-hover:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 20px 25px -5px rgb(17 24 39 / 0.12), 0 8px 10px -6px rgb(17 24 39 / 0.1);
-  }
-
-  /* A round accent chip for an icon or a number. */
-  .feature-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 9999px;
-    background-color: var(--color-tint);
-    color: var(--color-vermilion-ink);
-    font-weight: 700;
-  }
-
-  /* Pills. `stamp` is the loud one, `stamp-muted` the quiet one. */
+  /* A round accent chip for an icon or a number. Now sans instead of mono. */
   .stamp {
     display: inline-block;
     padding: 0.2rem 0.7rem;
     border-radius: 9999px;
     background-color: var(--color-ember);
     color: var(--color-white);
+    font-family: var(--font-sans);
     font-size: 0.6875rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -166,24 +158,27 @@
     font-size: 0.625rem;
   }
 
+  /* A translucent ink wash, not a token fill. */
   .stamp-muted {
-    background-color: var(--color-paper-2);
-    color: var(--color-muted);
+    background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
+    color: var(--color-ink-2);
   }
 
-  /* Small caps label above a heading. */
+  /* Micro-labels: sans, small, uppercase, tracked. No longer mono. */
   .eyebrow {
+    font-family: var(--font-sans);
     font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--color-muted);
   }
 
   .section-label {
     display: block;
+    font-family: var(--font-sans);
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--color-vermilion-ink);
@@ -203,17 +198,7 @@
     color: var(--color-ink);
   }
 
-  /* An evidence id. Mono so a citation reads as data, not as prose. */
-  .cite {
-    display: inline-block;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    color: var(--color-vermilion-ink);
-    background-color: var(--color-tint);
-    border-radius: 0.375rem;
-    padding: 0.05rem 0.35rem;
-    white-space: nowrap;
-  }
+  /* The debug `[kind:id]` citation chips were removed; ids live in sr-only text now. */
 
   .rule {
     border-top: 1px solid var(--color-rule);
@@ -233,46 +218,23 @@
     background-color: var(--color-tint);
   }
 
-  /* The sample-library picker: one card per fixture, the checked one ringed in the accent. */
-  .persona {
-    display: block;
-    cursor: pointer;
-    background-color: var(--color-white);
-    border: 1px solid var(--color-rule);
-    border-radius: 1rem;
-    padding: 1.25rem;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-  }
-
-  .persona:hover {
-    border-color: var(--color-vermilion);
-  }
-
-  .persona:has(:checked) {
-    border-color: var(--color-vermilion);
-    background-color: var(--color-tint);
-    box-shadow: 0 0 0 3px rgb(234 88 12 / 0.15);
-  }
-
-  /* Buttons */
+  /* Buttons. Pill-shaped. */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 0.75rem;
+    border-radius: 9999px;
     padding: 0.75rem 1.5rem;
     font-size: 1rem;
     font-weight: 600;
     line-height: 1.2;
-    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
-      box-shadow 0.2s ease;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
   }
 
   .btn-primary {
     background-color: var(--color-ember);
     color: var(--color-white);
-    box-shadow: 0 10px 20px -8px rgb(194 65 12 / 0.6);
   }
 
   .btn-primary:hover {
@@ -280,7 +242,7 @@
   }
 
   .btn-ghost {
-    background-color: var(--color-white);
+    background-color: transparent;
     color: var(--color-ink);
     border: 1px solid var(--color-rule);
   }
@@ -323,27 +285,6 @@
   /* The scanning sweep. Transform-only, so it costs no layout while it runs. */
   .scan-sweep {
     animation: sweep-across 1400ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-
-  .story-rise,
-  .story-drift {
-    will-change: transform;
-  }
-
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      .story-rise {
-        animation: story-rise linear both;
-        animation-timeline: view();
-        animation-range: entry 5% cover 32%;
-      }
-
-      .story-drift {
-        animation: story-drift linear both;
-        animation-timeline: view();
-        animation-range: cover 0% cover 100%;
-      }
-    }
   }
 }
 
@@ -390,31 +331,11 @@
   }
 }
 
-@keyframes story-rise {
-  from {
-    transform: translateY(18px);
-  }
-  to {
-    transform: translateY(-18px);
-  }
-}
-
-@keyframes story-drift {
-  from {
-    transform: translateY(-10px);
-  }
-  to {
-    transform: translateY(10px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .reveal,
   .score-in,
   .meter-fill,
-  .scan-sweep,
-  .story-rise,
-  .story-drift {
+  .scan-sweep {
     animation: none;
   }
 

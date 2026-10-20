@@ -67,10 +67,12 @@ export function analyze(input: unknown): AnalysisResult {
   const { archetype, runnersUp } = selectArchetype(signalSet);
   const evidence = buildEvidence(signalSet);
   const availableEvidenceIds = new Set(evidence.map((entry) => entry.id));
-  // The sparse-data warning promises that nothing is claimed on thin evidence, so the flags have to
-  // be withheld at exactly the same threshold the archetype and that message use.
+  // The sparse-data warning promises that nothing is claimed on thin evidence, so the flags are
+  // withheld at MIN_ITEMS_FOR_CONFIDENCE, the same threshold that message uses. Archetype
+  // selection keeps its own floor (MIN_ITEMS_FOR_ARCHETYPE); both are 10 today but nothing
+  // enforces equality, so the flags are gated on the confidence threshold explicitly.
   const redFlags =
-    signalSet.counts.total < MIN_ITEMS_FOR_ARCHETYPE
+    signalSet.counts.total < MIN_ITEMS_FOR_CONFIDENCE
       ? []
       : buildRedFlags(signalSet, availableEvidenceIds);
 

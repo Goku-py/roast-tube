@@ -11,6 +11,9 @@ coverage/
 .next/
 next-env.d.ts
 
+# Vercel CLI link metadata (project id, machine-local paths)
+.vercel/
+
 # Playwright
 test-results/
 playwright-report/

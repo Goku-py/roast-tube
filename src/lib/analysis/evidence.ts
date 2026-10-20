@@ -183,7 +183,8 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       label:
         `Subscriptions span ${fmt(signalSet.velocity.spanDays)} days, and you subscribed on ` +
         `${fmt(signalSet.velocity.activeDays)} of them.`,
-      value: signalSet.velocity.maxIn7d,
+      // The label leads with the day span, so that is the value the model and UI cite.
+      value: signalSet.velocity.spanDays,
     });
   }
 
@@ -198,7 +199,8 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
         `${fmt(signalSet.divergence.deadSubscriptionCount)} of the ` +
         `${fmt(signalSet.divergence.subscriptionDenominator)} channels you follow have never made a ` +
         `video you liked.`,
-      value: signalSet.divergence.deadSubscriptionShare,
+      // The label leads with the dead-channel count, so that is the value (not the share).
+      value: signalSet.divergence.deadSubscriptionCount,
     });
   }
 
@@ -208,10 +210,10 @@ export function buildEvidence(signalSet: SignalSet): Evidence[] {
       id: evidenceIds.topChannel(),
       kind: 'concentration',
       label:
-        `${top.channelTitle} alone supplies ${fmt(Math.round(signalSet.concentration.topChannelShare * totalLikes))} ` +
-        `of your ${fmt(totalLikes)} liked videos ` +
-        `(${pct(signalSet.concentration.topChannelShare * totalLikes, totalLikes)}%).`,
-      value: signalSet.concentration.topChannelShare,
+        `${top.channelTitle} alone supplies ${fmt(top.count)} of your ${fmt(totalLikes)} liked videos ` +
+        `(${pct(top.count, totalLikes)}%).`,
+      // The exact like count, not a back-derivation from the rounded share (off by one at scale).
+      value: top.count,
     });
   }
 

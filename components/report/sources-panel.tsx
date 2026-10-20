@@ -30,7 +30,7 @@ export function SourcesPanel({
 
   return (
     <section
-      className="reveal mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
+      className="reveal mt-8 surface p-6 sm:p-8"
       style={{ animationDelay: '340ms' }}
       aria-labelledby="sources-heading"
     >
@@ -94,7 +94,7 @@ export function SourcesPanel({
       )}
 
       <div className="mt-8 rounded-2xl bg-tint p-6">
-        <h3 className="text-title font-bold text-ink">What this report cannot say</h3>
+        <h3 className="text-title text-ink">What this report cannot say</h3>
         <ul className="mt-4 max-w-3xl space-y-3 text-meta leading-relaxed text-ink-2">
           <li>
             YouTube does not expose viewing history or time spent to any app. This report is built from

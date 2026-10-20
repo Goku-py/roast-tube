@@ -12,11 +12,18 @@
  */
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { GOOGLE_AUTHORIZE_ENDPOINT, GOOGLE_TOKEN_ENDPOINT, YOUTUBE_SCOPES } from './config';
+import { GOOGLE_AUTHORIZE_ENDPOINT, GOOGLE_TOKEN_ENDPOINT, AUTH_SCOPES } from './config';
 
 /** Cookie names for the two short-lived values that guard the callback. */
 export const OAUTH_STATE_COOKIE = 'rt_oauth_state';
 export const OAUTH_VERIFIER_COOKIE = 'rt_oauth_verifier';
+
+/*
+ * No `__Secure-` prefix: `__Secure-` requires the Secure attribute, which would be dropped over
+ * plain-HTTP development. `secure` here is `isProductionRuntime()` -- conditional -- so these
+ * cookies work over HTTP in dev and are Secure-only in production. httpOnly, SameSite=Lax,
+ * path is `/`.
+ */
 
 /** How long the user has to finish at Google before the pending-flow cookies expire, in seconds. */
 export const OAUTH_TRANSIENT_COOKIE_MAX_AGE = 600;
@@ -58,6 +65,38 @@ export function stateMatches(a: string, b: string): boolean {
   return timingSafeEqual(left, right);
 }
 
+/**
+ * Google canonicalizes shorthand name grants: asking for `email`/`profile` is granted (and
+ * reported in the token response) as the full `userinfo.email`/`userinfo.profile` URLs, so
+ * exact string matching would wrongly reject a complete grant. Both sides map to the same
+ * canonical key; `youtube.readonly` and `openid` are matched as-is.
+ */
+const SCOPE_CANONICAL: Record<string, string> = {
+  email: 'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.email': 'https://www.googleapis.com/auth/userinfo.email',
+  profile: 'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/userinfo.profile': 'https://www.googleapis.com/auth/userinfo.profile',
+};
+
+/**
+ * True only when every scope we asked for was granted by Google. Any requested scope missing
+ * from the grant means the consent is incomplete and the callback must reject it.
+ *
+ * `include_granted_scopes=true` can return older grants alongside new ones, so extra granted
+ * scopes are fine — we only require that everything we asked for is present. Matching is
+ * canonical because Google reports granted names in URL form (see SCOPE_CANONICAL).
+ */
+export function grantedScopeIsWithin(requested: readonly string[], granted: string): boolean {
+  const canonicalGranted = new Set(
+    granted
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((scope) => SCOPE_CANONICAL[scope] ?? scope),
+  );
+  if (canonicalGranted.size === 0) return false;
+  return requested.every((scope) => canonicalGranted.has(SCOPE_CANONICAL[scope] ?? scope));
+}
+
 export interface AuthorizeUrlParams {
   clientId: string;
   redirectUri: string;
@@ -75,7 +114,7 @@ export function buildAuthorizeUrl({ clientId, redirectUri, state, challenge }: A
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
-    scope: YOUTUBE_SCOPES.join(' '),
+    scope: AUTH_SCOPES.join(' '),
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
@@ -216,7 +255,7 @@ async function requestToken(body: Record<string, string>, fetchImpl: TokenEndpoi
       accessToken,
       refreshToken: typeof refreshToken === 'string' && refreshToken.length > 0 ? refreshToken : null,
       expiresAt: Date.now() + seconds * 1000,
-      scope: typeof scope === 'string' && scope.length > 0 ? scope : YOUTUBE_SCOPES.join(' '),
+      scope: typeof scope === 'string' && scope.length > 0 ? scope : AUTH_SCOPES.join(' '),
     };
   }
 

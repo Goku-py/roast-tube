@@ -17,13 +17,13 @@
  * layer talks to the Gemini SDK.
  */
 
-import { createHash } from 'node:crypto';
 import { type NextRequest, NextResponse } from 'next/server';
-import { readAuthConfig } from '@/lib/auth/config';
-import { SESSION_COOKIE_NAME, sessionCookieOptions, type Session } from '@/lib/auth/session';
+import { authOrigin, readAuthConfig } from '@/lib/auth/config';
+import { SESSION_COOKIE_NAME, sessionCookieOptions } from '@/lib/auth/session';
 import { ensureFreshSession } from '@/lib/auth/session-lifecycle';
-import { cachedLibraryReport, runLibraryReport } from '@/lib/report/library';
+import { cacheKeyFor, cachedLibraryReport, runLibraryReport } from '@/lib/report/library';
 import { collectActivity } from '@/lib/youtube/adapt';
+import { consumeRateLimit, createShare } from '@/lib/share/store';
 
 export const runtime = 'nodejs';
 
@@ -38,18 +38,11 @@ const ALL_SOURCES_UNAVAILABLE =
 
 const REPORT_FAILED = 'The report could not be generated. Please try again.';
 
+const RATE_LIMITED =
+  'That is a lot of scans in ten minutes. Wait a moment, then try again — the report is cached for the next visit.';
+
 function problem(status: number, code: string, message: string): NextResponse {
   return NextResponse.json({ error: { code, message } }, { status });
-}
-
-/**
- * Never the credential itself: a hash of the refresh token (the access token only when there is no
- * refresh token), so the key cannot leak a token and the hourly access token cannot miss on refresh.
- */
-function cacheKeyFor(session: Session): string {
-  return createHash('sha256')
-    .update(session.refreshToken ?? session.accessToken)
-    .digest('hex');
 }
 
 /** Re-sets the cookie only when the session was actually renewed; `null` means leave it alone. */
@@ -64,10 +57,22 @@ function withRefreshedSession(response: NextResponse, cookie: string | null): Ne
   return response;
 }
 
-function report(payload: unknown, cookie: string | null): NextResponse {
+function report(
+  payload: unknown,
+  cookie: string | null,
+  shareId: string | null,
+  name: string | null,
+  picture: string | null,
+): NextResponse {
+  // The share link's origin comes from `authOrigin`, which trusts the configured BASE_URL and never
+  // a request header, so a spoofed Host cannot hand out share URLs on an attacker origin.
+  const shareUrl = shareId === null ? null : new URL(`/share/${shareId}`, authOrigin()).href;
   // no-store: a report is read per request and must not be cached by an intermediary.
   return withRefreshedSession(
-    NextResponse.json(payload, { status: 200, headers: { 'cache-control': 'no-store' } }),
+    NextResponse.json(
+      { payload, shareId, shareUrl, name, picture },
+      { status: 200, headers: { 'cache-control': 'no-store' } },
+    ),
     cookie,
   );
 }
@@ -80,11 +85,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const state = await ensureFreshSession(cookie, config);
 
   if (state.kind === 'signed-out') {
-    return NextResponse.redirect(new URL('/?auth=required', request.url));
+    return NextResponse.redirect(new URL('/scan?auth=required', request.url));
   }
   if (state.kind === 'reconnect-required') {
     // The grant is gone, so the dead cookie goes with it rather than failing again on every visit.
-    const response = NextResponse.redirect(new URL('/?auth=reconnect-required', request.url));
+    const response = NextResponse.redirect(new URL('/scan?auth=reconnect-required', request.url));
     response.cookies.delete(SESSION_COOKIE_NAME);
     return response;
   }
@@ -92,13 +97,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return problem(503, 'auth-temporarily-unavailable', TEMPORARILY_UNAVAILABLE);
   }
 
-  const cacheKey = cacheKeyFor(state.session);
-  const cached = cachedLibraryReport(cacheKey);
-  if (cached !== null) return report(cached, state.cookie);
+  // Six scans per ten minutes per account. A normal visit never gets close (the 24h report cache
+  // answers repeat scans without a provider call); a loop does. Keyed on the token fingerprint rather
+  // than the cookie, so a session refresh does not reset the bucket.
+  const allowed = await consumeRateLimit(cacheKeyFor(state.session, 'scan-rate'), 6, 600);
+  if (!allowed) return problem(429, 'rate-limited', RATE_LIMITED);
 
   // The visitor's timezone is a request-level detail; when it is missing or unknown the analysis
   // layer falls back to UTC and says so in `invalid-time-zone` rather than this route guessing.
   const timeZone = request.nextUrl.searchParams.get('timeZone') ?? '';
+
+  const cacheKey = cacheKeyFor(state.session, timeZone);
+  const cached = cachedLibraryReport(cacheKey);
+  if (cached !== null) {
+    const shareId = await createShare(cached, state.session.name, state.session.picture);
+    return report(cached, state.cookie, shareId, state.session.name, state.session.picture);
+  }
 
   try {
     const collected = await collectActivity({ accessToken: state.session.accessToken });
@@ -111,7 +125,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       cacheKey,
       warnings: collected.warnings,
     });
-    return report(payload, state.cookie);
+    const shareId = await createShare(payload, state.session.name, state.session.picture);
+    return report(payload, state.cookie, shareId, state.session.name, state.session.picture);
   } catch {
     // Unreachable in practice — the adapter never throws and `generateRoast` always resolves — so the
     // message stays generic rather than risking a provider error on its way to the browser.

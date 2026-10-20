@@ -90,6 +90,9 @@ const SRC = readAll('src');
 const PRODUCTION = [...SRC, ...APP_AND_COMPONENTS];
 
 const CLIENT_FILE = 'components/live-roast.tsx';
+const NEWSLETTER_FILE = 'components/newsletter-section.tsx';
+const SHARE_MODAL_FILE = 'components/share-modal.tsx';
+const CLIENT_FILES = [CLIENT_FILE, NEWSLETTER_FILE, SHARE_MODAL_FILE];
 const ROUTE_FILE = 'app/api/analyze/library/route.ts';
 
 describe('the application layer is laid out as expected', () => {
@@ -99,25 +102,42 @@ describe('the application layer is laid out as expected', () => {
       'app/api/auth/google/callback/route.ts',
       'app/api/auth/google/route.ts',
       'app/api/auth/signout/route.ts',
+      'app/api/og/share/route.tsx',
+      'app/api/share/route.ts',
       'app/layout.tsx',
+      'app/not-found.tsx',
       'app/page.tsx',
+      'app/privacy/page.tsx',
       'app/report/live/loading.tsx',
       'app/report/live/page.tsx',
+      'app/robots.ts',
+      'app/scan/page.tsx',
+      'app/share/[shareId]/page.tsx',
+      'app/site.ts',
+      'app/sitemap.ts',
+      'components/auth-notice.tsx',
+      'components/brand-flame.tsx',
+      'components/hero-preview.tsx',
       'components/live-roast.tsx',
+      'components/newsletter-section.tsx',
       'components/report/evidence-panel.tsx',
       'components/report/report-dashboard.tsx',
       'components/report/score-gauge.tsx',
       'components/report/sources-panel.tsx',
       'components/scan-animation.tsx',
+      'components/share-card.tsx',
+      'components/share-modal.tsx',
     ]);
   });
 });
 
 describe('nothing in the browser graph can read configuration', () => {
   it('never reads process.env outside the AI layer', () => {
-    const offenders = APP_AND_COMPONENTS.filter((file) => file.code.includes('process.env')).map(
-      (file) => file.path,
-    );
+    const offenders = APP_AND_COMPONENTS.filter(
+      // `app/site.ts` reads BASE_URL and PRIVACY_CONTACT_EMAIL: public presentation config, never a
+      // secret, and metadata/robots/sitemap all need it in one place.
+      (file) => file.path !== 'app/site.ts' && file.code.includes('process.env'),
+    ).map((file) => file.path);
     expect(offenders).toEqual([]);
   });
 
@@ -137,10 +157,12 @@ describe('nothing in the browser graph can read configuration', () => {
 });
 
 describe('rendering stays escaped', () => {
-  it('never renders raw HTML', () => {
+  it('renders no raw HTML anywhere in the browser graph', () => {
     const offenders = APP_AND_COMPONENTS.filter((file) =>
       /dangerouslySetInnerHTML|\.innerHTML\s*=|outerHTML/.test(file.code),
     ).map((file) => file.path);
+    // Everything renders through React's escaping. The old pre-paint theme script is gone with
+    // the dark theme; if raw HTML is ever needed again, this test must be re-narrowed on purpose.
     expect(offenders).toEqual([]);
   });
 
@@ -153,23 +175,27 @@ describe('rendering stays escaped', () => {
   });
 });
 
-describe('only one component is a client component', () => {
-  it('marks exactly the live scan as client-side, and nothing under src', () => {
+describe('only the interactive islands are client components', () => {
+  it('marks the scan, the updates form and the share modal as client-side, and nothing under src', () => {
     const withDirective = PRODUCTION.filter((file) => /['"]use client['"]/.test(file.code)).map(
       (file) => file.path,
     );
-    expect(withDirective).toEqual([CLIENT_FILE]);
+    expect(withDirective.sort()).toEqual([...CLIENT_FILES]);
   });
 
-  it('keeps the server-only pipeline out of the client component', () => {
-    const client = find(APP_AND_COMPONENTS, CLIENT_FILE);
-    const forbidden = importsOf(client).filter(
-      (statement) =>
-        statement.specifier.includes('@google/genai') ||
-        statement.specifier.includes('ai/gemini') ||
-        statement.specifier.includes('lib/report/library') ||
-        statement.specifier.includes('lib/ai/'),
-    );
+  it('keeps the server-only pipeline out of every client component', () => {
+    const forbidden = CLIENT_FILES.flatMap((path) => {
+      const client = find(APP_AND_COMPONENTS, path);
+      return importsOf(client)
+        .filter(
+          (statement) =>
+            statement.specifier.includes('@google/genai') ||
+            statement.specifier.includes('ai/gemini') ||
+            statement.specifier.includes('lib/report/library') ||
+            statement.specifier.includes('lib/ai/'),
+        )
+        .map((statement) => `${path} -> ${statement.specifier}`);
+    });
     expect(forbidden).toEqual([]);
   });
 });
@@ -205,6 +231,9 @@ describe('the payload type crosses the boundary without its graph', () => {
       importsOf(file)
         .filter((statement) => statement.specifier.includes('report/payload'))
         .filter((statement) => !statement.typeOnly)
+        // The share route is the one deliberate exception: it validates an incoming payload body
+        // against the strict schema at runtime. Everything else stays type-only.
+        .filter((statement) => file.path !== 'app/api/share/route.ts')
         .map((statement) => `${file.path} -> ${statement.specifier}`),
     );
     expect(offenders).toEqual([]);

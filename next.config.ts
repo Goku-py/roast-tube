@@ -1,8 +1,8 @@
 import type { NextConfig } from 'next';
 
 /**
- * Nothing here is exotic. The app is a demo: one server route runs the existing analysis engine and
- * the existing AI layer over a synthetic fixture. No OAuth, no YouTube calls, no database.
+ * Nothing here is exotic: one Next app, server route handlers for OAuth and analysis, Upstash for
+ * 24-hour share links, and an in-memory report cache. No database, no middleware, no rewrites.
  */
 const nextConfig: NextConfig = {
   reactStrictMode: true,

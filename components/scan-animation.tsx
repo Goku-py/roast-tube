@@ -10,9 +10,9 @@
 export function ScanAnimation(): React.ReactElement {
   return (
     <div role="status" aria-live="polite">
-      <div className="rounded-2xl bg-paper-2 px-6 py-7 sm:px-8">
+      <div className="surface px-6 py-7 sm:px-8">
         <p className="eyebrow text-vermilion-ink">Working</p>
-        <p className="mt-2 text-lede font-medium text-ink">Scanning your YouTube account…</p>
+        <p className="mt-2 text-lede font-medium text-ink">Scanning your shelf. Counting the damage.</p>
         <p className="mt-2 max-w-prose text-meta text-muted">
           Reading your likes, saved playlists and subscriptions, then counting them. Nothing is read
           from your account until this scan runs.
@@ -22,7 +22,7 @@ export function ScanAnimation(): React.ReactElement {
           aria-hidden="true"
           className="mt-6 h-2 w-full overflow-hidden rounded-full bg-rule"
         >
-          <div className="scan-sweep h-2 w-1/3 rounded-full bg-gradient-to-r from-ember to-red-700" />
+          <div className="scan-sweep h-2 w-1/3 rounded-full bg-gradient-to-r from-ember to-ember-ink" />
         </div>
       </div>
     </div>

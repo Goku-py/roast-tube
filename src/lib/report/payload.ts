@@ -11,8 +11,10 @@
  * `roast` is untrusted text the renderer must escape, `score`/`archetype` are backend facts.
  */
 
+import { z } from 'zod';
 import type { AnalysisResult, ScoreComponentId } from '../analysis/index';
 import { stripQuotedExample } from '../ai/prompt';
+import { citedLineSchema, roastProseSchema } from '../ai/roast-schema';
 import type { CitedLine, RoastReport } from '../ai/roast-schema';
 
 /** Readable names for the score breakdown. Typed by the id union so a new component cannot be missed. */
@@ -144,3 +146,117 @@ export function buildReportPayload(analysis: AnalysisResult, roast: RoastReport,
     notes: [...roast.notes],
   };
 }
+
+/*
+ * The strict inverse of `buildReportPayload`. The share route parses an incoming payload with it so
+ * a client cannot publish a fabricated or widened shape; the runtime output above is unchanged and
+ * every field here mirrors it one-for-one (verified by a round-trip test on every fixture).
+ */
+
+/** The component ids are exactly the keys of the label record, so a new component cannot be missed. */
+const scoreComponentIdSchema = z.enum(
+  Object.keys(SCORE_COMPONENT_LABELS) as [ScoreComponentId, ...ScoreComponentId[]],
+);
+
+const archetypeMatchSchema = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  // The analysis layer clamps fit to [0, 1], so that range is the faithful shape, not a guess.
+  score: z.number().min(0).max(1),
+});
+
+export const ReportPayloadSchema = z.strictObject({
+  demo: z.strictObject({
+    fixture: z.string().min(1),
+    label: z.string().min(1),
+    blurb: z.string().min(1),
+    provenance: z.enum(['synthetic', 'live']),
+    note: z.string().min(1),
+  }),
+  generatedAt: z.string().min(1),
+  timeZone: z.string().min(1),
+  confidence: z.enum(['low', 'medium', 'high']),
+  /** Backend-computed and clamped to 0..100 by the scoring layer; the same range the card shows. */
+  score: z.number().int().min(0).max(100),
+  scoreComponents: z.array(
+    z.strictObject({
+      id: scoreComponentIdSchema,
+      label: z.string().min(1),
+      weight: z.number(),
+      raw: z.number(),
+      normalized: z.number(),
+      contribution: z.number(),
+    }),
+  ),
+  archetype: archetypeMatchSchema,
+  archetypeRunnersUp: z.array(archetypeMatchSchema),
+  // The prose branch reuses the model-output schema verbatim: same validation on the way in and out.
+  roast: z.strictObject({
+    ...roastProseSchema.shape,
+    source: z.enum(['gemini', 'template']),
+    model: z.string().nullable(),
+    droppedLines: z.number().int().min(0),
+  }),
+  redFlags: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      title: z.string().min(1),
+      detail: z.string().min(1),
+      evidenceIds: z.array(z.string().min(1)),
+    }),
+  ),
+  evidence: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      kind: z.string().min(1),
+      label: z.string().min(1),
+      value: z.string().min(1),
+    }),
+  ),
+  counts: z.strictObject({
+    likedVideos: z.number(),
+    subscriptions: z.number(),
+    playlists: z.number(),
+    playlistItems: z.number(),
+    distinctLikedChannels: z.number(),
+    distinctCategories: z.number(),
+    total: z.number(),
+  }),
+  categories: z.array(
+    z.strictObject({
+      name: z.string().min(1),
+      likedCount: z.number(),
+      subscribedCount: z.number(),
+    }),
+  ),
+  keywords: z.array(
+    z.strictObject({
+      label: z.string().min(1),
+      likedMatchCount: z.number(),
+      subscribedMatchCount: z.number(),
+    }),
+  ),
+  sources: z.array(
+    z.strictObject({
+      source: z.string().min(1),
+      status: z.string().min(1),
+      itemCount: z.number(),
+    }),
+  ),
+  warnings: z.array(
+    z.strictObject({
+      code: z.string().min(1),
+      message: z.string().min(1),
+      affected: z.number(),
+    }),
+  ),
+  notes: z.array(z.string()),
+});
+
+/** The card projection the share page and the OG PNG render: only what the card shows. */
+export const ShareCardSchema = z.strictObject({
+  score: z.number().int().min(0).max(100),
+  headline: z.string().min(1),
+  archetype: z.strictObject({ id: z.string().min(1), label: z.string().min(1) }),
+});
+export type ShareCardData = z.infer<typeof ShareCardSchema>;

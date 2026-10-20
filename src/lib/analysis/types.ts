@@ -231,7 +231,8 @@ export interface SignalSet {
     spanDays: number;
   };
   concentration: {
-    topChannel: { channelId: string; channelTitle: string } | null;
+    /** The channel with the most liked videos, with its exact like count (not back-derived from the rounded share). */
+    topChannel: { channelId: string; channelTitle: string; count: number } | null;
     topChannelShare: number;
     herfindahl: number;
   };

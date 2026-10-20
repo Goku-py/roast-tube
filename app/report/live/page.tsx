@@ -5,8 +5,9 @@ import { ReportDashboard } from '@/components/report/report-dashboard';
 import { readAuthConfig } from '@/lib/auth/config';
 import { SESSION_COOKIE_NAME } from '@/lib/auth/session';
 import { ensureFreshSession } from '@/lib/auth/session-lifecycle';
-import { runLibraryReport } from '@/lib/report/library';
+import { cacheKeyFor, runLibraryReport } from '@/lib/report/library';
 import { collectActivity } from '@/lib/youtube/adapt';
+import { consumeRateLimit } from '@/lib/share/store';
 
 /**
  * The visitor's own report, rendered on the server.
@@ -22,13 +23,17 @@ import { collectActivity } from '@/lib/youtube/adapt';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Your library · RoastTube' };
+export const metadata: Metadata = {
+  title: 'Your library',
+  // Per-session report: never a search result.
+  robots: { index: false, follow: false },
+};
 
 /** The page shell shared by the report and every honest failure state. */
 function Page({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
     <div className="min-h-screen">
-      <header className="border-b border-rule bg-white">
+      <header className="border-b border-rule bg-paper">
         <div className="mx-auto flex max-w-[80rem] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4 sm:px-8">
           <Link
             href="/"
@@ -36,8 +41,12 @@ function Page({ children }: { children: React.ReactNode }): React.ReactElement {
           >
             Roast<span className="text-vermilion">Tube</span>
           </Link>
-          <span className="eyebrow">Your library</span>
-          <span className="eyebrow text-vermilion-ink">Live data</span>
+          {/* The two states of this page, kept in one cluster so the header wraps to two tidy
+              lines on a narrow screen instead of four. */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <span className="eyebrow">Your library</span>
+            <span className="eyebrow text-vermilion-ink">Live data</span>
+          </div>
         </div>
       </header>
       <main id="main">
@@ -59,9 +68,9 @@ function Notice({
   action?: React.ReactNode;
 }): React.ReactElement {
   return (
-    <article className="mx-auto max-w-2xl rounded-2xl border border-rule bg-white p-8">
+    <article className="surface mx-auto max-w-2xl p-8">
       <span className="stamp stamp-muted">{eyebrow}</span>
-      <h1 className="mt-5 text-2xl font-bold text-ink">{heading}</h1>
+      <h1 className="mt-5 text-headline text-ink">{heading}</h1>
       <p className="mt-3 text-base leading-relaxed text-muted">{body}</p>
       {action === undefined ? null : <div className="mt-6">{action}</div>}
     </article>
@@ -146,6 +155,25 @@ export default async function LiveReportPage({ searchParams }: PageProps): Promi
     );
   }
 
+  // Same bucket as the POST route, so a visitor cannot spend the allowance twice by using both paths.
+  const allowed = await consumeRateLimit(cacheKeyFor(state.session, 'scan-rate'), 6, 600);
+  if (!allowed) {
+    return (
+      <Page>
+        <Notice
+          eyebrow="Slow down"
+          heading="Six scans in ten minutes is the limit"
+          body="A finished report is cached for 24 hours, so opening this page again inside that window costs nothing. Give it a few minutes before asking Google for another read."
+          action={
+            <Link href="/" className="btn btn-ghost">
+              Back to the landing page
+            </Link>
+          }
+        />
+      </Page>
+    );
+  }
+
   // shortcut: a Server Component cannot set cookies (cookies().set is Route Handler or Server Action
   // only), so a token refreshed during this render is used and discarded; the next load refreshes
   // again. Upgrade if this page ever moves its work into the POST route.
@@ -179,7 +207,11 @@ export default async function LiveReportPage({ searchParams }: PageProps): Promi
 
   return (
     <Page>
-      <ReportDashboard payload={payload} />
+      <ReportDashboard
+        payload={payload}
+        name={state.session.name ?? null}
+        picture={state.session.picture ?? null}
+      />
     </Page>
   );
 }

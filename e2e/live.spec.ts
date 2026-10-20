@@ -14,8 +14,7 @@ test.describe('landing page', () => {
   test('states what it does, and that a report is live-only', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('on file');
-    await expect(page.getByText('Live access only', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('opinions');
     await expect(page.getByText('A live report needs your own account.')).toBeVisible();
 
     // The synthetic surface is gone: no picker, no sample library to open, no sample numbers.
@@ -28,7 +27,6 @@ test.describe('landing page', () => {
     await page.goto('/');
 
     await expect(page.getByText('Available now').first()).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Connect with Google to scan' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Connect with Google' }).first()).toBeVisible();
   });
 
@@ -42,10 +40,16 @@ test.describe('landing page', () => {
     page.on('pageerror', (error) => pageErrors.push(error.message));
 
     await page.goto('/');
-    // The step the visitor can take without an account is an in-page anchor, and it must stay here:
-    // the sign-in link is deliberately not clicked, because following it would leave for Google.
+    // The step the visitor can take without an account is its own page (/scan), and the header
+    // and hero CTAs lead there openly. The sign-in link is deliberately not clicked, because
+    // following it would leave for Google.
+    await expect(page.getByRole('link', { name: 'Roast my YouTube' }).first()).toHaveAttribute('href', '/scan');
     await page.getByRole('link', { name: 'Roast my YouTube' }).first().click();
-    await expect(page.getByRole('heading', { name: 'Read your own shelf.' })).toBeVisible();
+    await expect(page).toHaveURL(/\/scan/);
+    await expect(page.getByRole('heading', { name: 'Your shelf is about to get roasted.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Connect with Google to scan' })).toBeVisible();
+    // The header shows its section links openly — there is no drawer button to open first.
+    await expect(page.getByRole('navigation', { name: 'Page sections' }).getByRole('link', { name: 'How it works' })).toBeVisible();
 
     await page.goto('/report/live');
     await expect(page.getByText('Connect YouTube to read your library')).toBeVisible();

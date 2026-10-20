@@ -44,9 +44,10 @@ export async function generateRoast(
   } catch (error) {
     // assertServerRuntime throws where browser globals exist, and the SDK constructor can throw on an
     // unusable key. This function's contract is to always resolve to a report, so a client that cannot
-    // be built is a reason to use the template rather than to reject the caller.
+    // be built is a reason to use the template rather than to reject the caller. The note the caller
+    // sees is fixed copy; no raw error text reaches logs or the browser.
     return renderTemplateRoast(analysis, [
-      `A Gemini client could not be built (${describe(error)}), so this report was written deterministically from the evidence.`,
+      'A Gemini client could not be built, so this report was written deterministically from the evidence.',
     ]);
   }
 
@@ -65,7 +66,7 @@ export async function generateRoast(
       raw = await client.generateText(prompt, roastResponseJsonSchema());
     } catch (error) {
       return renderTemplateRoast(analysis, [
-        `The model call failed (${describe(error)}), so this report was written deterministically from the evidence.`,
+        'The model call failed, so this report was written deterministically from the evidence.',
       ]);
     }
 
@@ -76,8 +77,9 @@ export async function generateRoast(
     prompt = buildRepairPrompt(analysis, raw, lastError);
   }
 
+  // The raw provider text never leaves the server; the note sent to the caller is fixed copy.
   return renderTemplateRoast(analysis, [
-    `The model answer was rejected twice (${truncate(redactSecrets(lastError))}), so this report was written deterministically from the evidence.`,
+    'The model answer was rejected twice, so this report was written deterministically from the evidence.',
   ]);
 }
 
@@ -88,6 +90,20 @@ export async function generateRoast(
  * them here is what makes the prompt's own "no markdown" rule true rather than aspirational.
  */
 const UNSAFE_TEXT = /<[^>]*>|https?:\/\/|www\.|[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
+
+/**
+ * The score is computed by the analysis layer. Any number a model ties to the words "score" or "out
+ * of" must be that computed score, or the line is dropped: the evidence allow-list already contains
+ * the score itself, so without this a wrong score could sneak through on digits that appear
+ * elsewhere in the evidence.
+ */
+function scoreContextMismatch(text: string, score: number): boolean {
+  const pattern = /\b(?:score|out of)\D{0,24}?(\d[\d,]*)/gi;
+  for (const match of text.matchAll(pattern)) {
+    if ((match[1] ?? '').replace(/,/g, '') !== String(score)) return true;
+  }
+  return false;
+}
 
 function compose(analysis: AnalysisResult, model: string, prose: RoastProse): RoastReport {
   const allowedIds = new Set(analysis.evidence.map((record) => record.id));
@@ -105,6 +121,7 @@ function compose(analysis: AnalysisResult, model: string, prose: RoastProse): Ro
 
     if (findModelViolations(text).length > 0) return null;
     if (findUnsupportedNumbers(text, allowed).length > 0) return null;
+    if (scoreContextMismatch(text, analysis.score.score)) return null;
     if (UNSAFE_TEXT.test(text)) return null;
 
     return { text, evidenceIds: cited };
@@ -157,20 +174,4 @@ function compose(analysis: AnalysisResult, model: string, prose: RoastProse): Ro
   };
 }
 
-function describe(error: unknown): string {
-  return truncate(redactSecrets(error instanceof Error ? error.message : String(error)));
-}
 
-/**
- * Provider errors are untrusted text and this string ends up in a note the UI may show, so anything
- * shaped like a credential is removed. An API error can echo the key that was sent.
- */
-function redactSecrets(text: string): string {
-  // The `AIza` alternative catches any Google-shaped key, at whatever length and however the error
-  // message may have split it; the length rule stays as the general backstop for other formats.
-  return text.replace(/\bAIza[0-9A-Za-z_-]*|[A-Za-z0-9_-]{20,}/g, '[redacted]');
-}
-
-function truncate(text: string, limit = 200): string {
-  return text.length > limit ? `${text.slice(0, limit)}...` : text;
-}

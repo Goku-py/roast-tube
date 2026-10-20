@@ -35,6 +35,8 @@ function session(overrides: Partial<Session> = {}): Session {
     refreshToken: 'refresh-token',
     expiresAt: NOW + HOUR,
     scope: 'https://www.googleapis.com/auth/youtube.readonly',
+    name: null,
+    picture: null,
     ...overrides,
   };
 }
@@ -133,6 +135,43 @@ describe('a session is renewed before it is used', () => {
     expect(state.session.refreshToken).toBe('fresh-refresh-token');
     expect(calls).toHaveLength(1);
     expect(calls[0]?.body).toContain('grant_type=refresh_token');
+  });
+
+  it('renews a session exactly at the skew boundary', async () => {
+    // needsRefresh is inclusive: expiresAt === now + SESSION_REFRESH_SKEW_MS must still renew,
+    // so a token does not expire underneath a request already in flight.
+    const expiring = session({ expiresAt: NOW + SESSION_REFRESH_SKEW_MS });
+    const { calls, fetchImpl } = fetchAnswering(200, {
+      access_token: 'fresh-access-token',
+      expires_in: 3600,
+    });
+
+    const state = await ensureFreshSession(sealSession(expiring, SECRET), CONFIG, {
+      now: NOW,
+      fetch: fetchImpl,
+    });
+
+    expect(state.kind).toBe('ready');
+    if (state.kind !== 'ready') return;
+    expect(state.refreshed).toBe(true);
+    expect(state.session.accessToken).toBe('fresh-access-token');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('leaves a session just outside the skew window alone and calls nothing', async () => {
+    const { calls, fetchImpl } = fetchAnswering(200, {});
+    const notYet = session({ expiresAt: NOW + SESSION_REFRESH_SKEW_MS + 1 });
+
+    const state = await ensureFreshSession(sealSession(notYet, SECRET), CONFIG, {
+      now: NOW,
+      fetch: fetchImpl,
+    });
+
+    expect(state.kind).toBe('ready');
+    if (state.kind !== 'ready') return;
+    expect(state.refreshed).toBe(false);
+    expect(state.cookie).toBeNull();
+    expect(calls).toHaveLength(0);
   });
 
   it('keeps the refresh token it already holds when Google omits a new one', async () => {

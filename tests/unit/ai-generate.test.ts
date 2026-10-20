@@ -258,7 +258,7 @@ describe('API failures fall back without retrying', () => {
 
     expect(note).toContain('model call failed');
     expect(note).not.toContain('AIzaSyExampleCredentialValue123');
-    expect(note).toContain('[redacted]');
+    expect(note).toBe('The model call failed, so this report was written deterministically from the evidence.');
   });
 
   it('falls back when the model returns an empty body', async () => {
@@ -410,7 +410,7 @@ describe('a credential echoed by the provider never reaches a note', () => {
 
     const note = report.notes.join(' ');
     expect(report.source).toBe('template');
-    expect(note).toContain('[redacted]');
+    expect(note).toBe('The model call failed, so this report was written deterministically from the evidence.');
     expect(note).not.toContain('AIzaFAKE123');
     expect(note).not.toContain('0123456789abcdefghijklmnopqrstuv');
   });

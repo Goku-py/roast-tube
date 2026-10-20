@@ -31,7 +31,7 @@ export function ScoreGauge({
   const clamped = Math.min(100, Math.max(0, score));
 
   return (
-    <section className="reveal rounded-2xl bg-white p-6 shadow-lg sm:p-8" aria-labelledby="score-heading">
+    <section className="reveal surface p-6 sm:p-8" aria-labelledby="score-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h2 id="score-heading" className="section-label">
           01 — Brain-rot score
@@ -64,8 +64,8 @@ export function ScoreGauge({
               <p
                 key={entry.label}
                 className={`eyebrow border-t pt-2 ${
-                  active ? 'border-vermilion text-vermilion-ink' : 'border-rule text-muted'
-                }`}
+                  entry.label === 'Moderate' ? 'text-center' : entry.label === 'Serious' ? 'text-right' : ''
+                } ${active ? 'border-vermilion text-vermilion-ink' : 'border-rule text-muted'}`}
               >
                 {entry.range} · {entry.label}
               </p>

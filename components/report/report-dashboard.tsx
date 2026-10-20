@@ -2,6 +2,7 @@ import type { ReportPayload } from '@/lib/report/payload';
 import { EvidencePanel } from './evidence-panel';
 import { ScoreGauge } from './score-gauge';
 import { SourcesPanel } from './sources-panel';
+import { ShareModal } from '../share-modal';
 
 /**
  * The report.
@@ -11,45 +12,32 @@ import { SourcesPanel } from './sources-panel';
  * analysis. Nothing here uses innerHTML, and no client-side data fetching happens in this component,
  * so it renders identically from a server page or inside the client demo action.
  *
- * Laid out as a stack of white cards on the light canvas: a masthead strip, the deck, the score in its
- * own panel, then one card per numbered section.
+ * Laid out as a stack of borderless tiles: a masthead strip, the deck, the score in its own panel,
+ * then one tile per numbered section. The fill separates each one from the page; the hairlines that
+ * remain are dividers inside a tile.
  */
 
-function Citations({ ids }: { ids: readonly string[] }): React.ReactElement {
+/** Kept for screen readers and tests; the visible page looks like a finished product. */
+function Citations({ ids }: { ids: readonly string[] }): React.ReactElement | null {
+  if (ids.length === 0) return null;
   return (
-    <span className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-      {ids.map((id) => (
-        <span key={id} className="cite">
-          {id}
-        </span>
-      ))}
-    </span>
+    <span className="sr-only">Backed by evidence: {ids.join(', ')}</span>
   );
 }
 
-export function ReportDashboard({ payload }: { payload: ReportPayload }): React.ReactElement {
+export function ReportDashboard({ payload, shareId, shareUrl, name = null, picture = null }: { payload: ReportPayload; shareId?: string | null; shareUrl?: string | null; name?: string | null; picture?: string | null }): React.ReactElement {
   const { roast, archetype, archetypeRunnersUp, redFlags, confidence, demo, notes, counts } = payload;
   const thin = confidence === 'low' || archetype.id === 'insufficient-data';
 
   return (
     <article>
-      {/* Cover masthead. */}
-      <div className="reveal flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 rounded-2xl bg-white p-6 shadow-lg">
-        <p className="eyebrow text-vermilion-ink">
-          {demo.provenance === 'live' ? 'Live account · your own library' : 'Demo · synthetic data'}
-        </p>
-        <p className="eyebrow">
-          {roast.source === 'template' ? 'written by fixed rules, no model' : `written by ${roast.model}`}
-          {roast.droppedLines > 0 && (
-            <span className="text-vermilion-ink"> · {roast.droppedLines} line(s) cut</span>
-          )}
-        </p>
-      </div>
-
-      <p className="eyebrow mt-8">Case file · {demo.fixture}</p>
+      {/* Cover masthead — provenance only; the receipts pointer lives with the evidence fold. */}
+      <p className="eyebrow text-vermilion-ink">
+        {demo.provenance === 'live' ? 'Live account · your own library' : 'Demo · synthetic data'}
+      </p>
 
       {/* The deck: the report's own verdict sentence, set as a piece of writing. */}
-      <h1 className="mt-4 max-w-4xl text-headline font-bold text-ink">{roast.headline.text}</h1>
+      <h1 className="mt-4 max-w-4xl text-headline text-ink">{roast.headline.text}</h1>
       <Citations ids={roast.headline.evidenceIds} />
 
       {/* 01 — the score, in its own panel. */}
@@ -59,7 +47,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
 
       {/* 02 — the personality, given the largest type on the page. */}
       <section
-        className="relative mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
+        className="relative mt-8 surface p-6 sm:p-8"
         aria-labelledby="archetype-heading"
       >
         <h2 id="archetype-heading" className="section-label">
@@ -72,13 +60,13 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
           Verdict
         </span>
 
-        <p className="mt-4 text-cover font-bold text-ink">{archetype.label}</p>
+        <p className="mt-4 font-cover text-cover text-ink">{archetype.label}</p>
 
         <p className="mt-7 max-w-prose text-title text-ink-2">{roast.archetypeLine.text}</p>
         <Citations ids={roast.archetypeLine.evidenceIds} />
 
         <p className="eyebrow mt-6 normal-case tracking-normal">
-          Picked by the <span className="text-vermilion-ink">{archetype.id}</span> rule ·{' '}
+          Matched by the archetype rules ·{' '}
           {Math.round(archetype.score * 100)}% fit
         </p>
 
@@ -120,11 +108,11 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
       </section>
 
       {thin && (
-        <section className="reveal mt-8 rounded-2xl border border-vermilion bg-tint p-6 sm:p-8" role="status">
+        <section className="reveal mt-8 rounded-tile border border-vermilion bg-tint p-6 sm:p-8" role="status">
           <h2 className="eyebrow text-vermilion-ink">Not much to go on</h2>
           <p className="mt-3 max-w-3xl text-lede text-ink-2">
             {counts.total === 0
-              ? 'This library came back empty, so there is nothing to analyse and nothing to accuse you of. Connect real data to produce a report with substance.'
+              ? 'This library came back empty, so there is nothing to analyse and nothing to accuse you of. Connect an account that has something in it and this report has something to work with.'
               : 'There were too few items for a report that means anything, so the archetype is withheld rather than guessed at and no red flags are claimed. The counts below are still exact.'}
           </p>
         </section>
@@ -132,7 +120,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
 
       {/* 03 — the roast itself. */}
       <section
-        className="reveal mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
+        className="reveal mt-8 surface p-6 sm:p-8"
         style={{ animationDelay: '160ms' }}
         aria-labelledby="roast-heading"
       >
@@ -141,7 +129,7 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
         </h2>
 
         <ol className="mt-2 max-w-3xl">
-          {roast.roastLines.map((line) => (
+          {roast.roastLines.slice(0, 4).map((line) => (
             <li key={line.text} className="border-b border-rule py-5 last:border-b-0">
               <p className="prose-roast">{line.text}</p>
               <Citations ids={line.evidenceIds} />
@@ -149,9 +137,27 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
           ))}
         </ol>
 
+        {roast.roastLines.length > 4 && (
+          <details className="mt-2 border-t border-rule pt-3">
+            <summary className="eyebrow cursor-pointer transition-colors hover:text-vermilion-ink">
+              Read the other {roast.roastLines.length - 4} lines
+            </summary>
+            <ol className="mt-2 max-w-3xl">
+              {roast.roastLines.slice(4).map((line) => (
+                <li key={line.text} className="border-b border-rule py-5 last:border-b-0">
+                  <p className="prose-roast">{line.text}</p>
+                  <Citations ids={line.evidenceIds} />
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+
         {roast.habitNotes.length > 0 && (
-          <div className="mt-8 border-t border-rule pt-6">
-            <h3 className="eyebrow">Side notes</h3>
+          <details className="mt-8 border-t border-rule pt-6">
+            <summary className="eyebrow cursor-pointer transition-colors hover:text-vermilion-ink">
+              Side notes ({roast.habitNotes.length})
+            </summary>
             <ul className="mt-4 grid gap-x-12 lg:grid-cols-2">
               {roast.habitNotes.map((note) => (
                 <li key={note.text} className="border-t border-rule py-3">
@@ -160,13 +166,13 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         )}
       </section>
 
       {redFlags.length > 0 && (
         <section
-          className="reveal mt-8 rounded-2xl bg-white p-6 shadow-lg sm:p-8"
+          className="reveal mt-8 surface p-6 sm:p-8"
           style={{ animationDelay: '220ms' }}
           aria-labelledby="flags-heading"
         >
@@ -192,6 +198,9 @@ export function ReportDashboard({ payload }: { payload: ReportPayload }): React.
         keywords={payload.keywords}
       />
       <SourcesPanel payload={payload} />
+      {shareId != null && (
+        <ShareModal payload={payload} name={name} picture={picture} shareId={shareId} shareUrl={shareUrl ?? null} />
+      )}
     </article>
   );
 }

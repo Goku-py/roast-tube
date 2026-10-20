@@ -133,17 +133,18 @@ describe('the ai layer imports only what it is allowed to', () => {
 });
 
 describe('the Gemini key is read in exactly one place', () => {
-  it('reads process.env only in the client module and the auth config, anywhere in src', () => {
-    // Two readers by design, and no third: `lib/ai/gemini.ts` owns GEMINI_API_KEY, and
+  it('reads process.env only in the client module, the auth config and the share store', () => {
+    // Three readers by design, and no fourth: `lib/ai/gemini.ts` owns GEMINI_API_KEY,
     // `lib/auth/config.ts` is the only module that may see the OAuth credentials, AUTH_SECRET or
-    // NODE_ENV. Every other file under src/ — including lib/auth/session.ts and lib/auth/oauth.ts —
-    // takes configuration as an argument.
+    // NODE_ENV, and `lib/share/store.ts` reads the Upstash REST credentials. Every other file under
+    // src/ — including lib/auth/session.ts, lib/auth/oauth.ts and lib/share/* — takes configuration
+    // as an argument.
     const offenders = walk(SRC)
       .filter((path) => /process\.env/.test(stripComments(readFileSync(path, 'utf8'))))
       .map((path) => path.slice(SRC.length + 1).replace(/\\/g, '/'))
       .sort();
 
-    expect(offenders).toEqual(['lib/ai/gemini.ts', 'lib/auth/config.ts']);
+    expect(offenders).toEqual(['lib/ai/gemini.ts', 'lib/auth/config.ts', 'lib/share/store.ts']);
   });
 
   it('names the key environment variable in that one module', () => {

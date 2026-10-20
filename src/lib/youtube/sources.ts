@@ -36,7 +36,7 @@ import { asRecord, type ClientOutcome, type PagedOutcome, type YouTubeClient } f
 const MAX_LIKES_PAGES = 3;
 const MAX_SUBSCRIPTION_PAGES = 3;
 const PAGE_SIZE = '50';
-/** `playlists.list` is capped at 25 by the API itself; one page is the whole story here. */
+/** `playlists.list` is capped at 25 by the API itself; one page is the cap, and a leftover `nextPageToken` is reported as truncation. */
 const PLAYLIST_PAGE_SIZE = '25';
 /** `videos.list` accepts up to 50 ids per request. One request per 50 ids, never one per id. */
 const VIDEOS_PER_REQUEST = 50;
@@ -351,12 +351,14 @@ export interface PlaylistsResult {
 }
 
 export async function fetchPlaylists(client: YouTubeClient): Promise<PlaylistsResult> {
-  const outcome = await client.get<Record<string, unknown>>('playlists', {
-    part: 'snippet,contentDetails',
-    mine: 'true',
-    maxResults: PLAYLIST_PAGE_SIZE,
-  });
-  const { status, items } = readItems(outcome);
+  // One page is the cap: `playlists.list` tops out at 25 results, and any `nextPageToken` that
+  // survives it is reported as truncation rather than silently dropped.
+  const outcome = await client.listAll<Record<string, unknown>>(
+    'playlists',
+    { part: 'snippet,contentDetails', mine: 'true', maxResults: PLAYLIST_PAGE_SIZE },
+    1,
+  );
+  const { status, items } = readPaged(outcome);
 
   const playlists: RawPlaylist[] = [];
   for (const item of items) {

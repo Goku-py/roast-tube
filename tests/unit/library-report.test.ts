@@ -13,7 +13,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { analyze } from '../../src/lib/analysis/index';
-import { runLibraryReport } from '../../src/lib/report/library';
+import { cachedLibraryReport, resetLibraryReportCache, runLibraryReport } from '../../src/lib/report/library';
 import { EMPTY_ACTIVITY } from '../fixtures/adversarial';
 import { FIXTURES, FIXTURES_BY_NAME } from '../fixtures/synthetic';
 
@@ -98,5 +98,24 @@ describe('the live pipeline', () => {
     const second = await runLibraryReport(activity, timeZone);
 
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+  });
+});
+
+describe('the 24h cache', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const KEY = 'a-cache-key-for-this-suite-only';
+  const NOW = 1_700_000_000_000;
+
+  // The cache is module state keyed by a caller-supplied hash; nothing may leak between tests.
+  beforeEach(() => resetLibraryReportCache());
+  afterEach(() => resetLibraryReportCache());
+
+  it('serves a report inside the window and stops serving it once 24 hours are up', async () => {
+    const { activity, timeZone } = FIXTURES_BY_NAME.sparse;
+    const stored = await runLibraryReport(activity, timeZone, { cacheKey: KEY, now: () => NOW });
+
+    // A report labelled "read just now" must not outlive the day it was read.
+    expect(cachedLibraryReport(KEY, NOW + DAY_MS - 1)).toEqual(stored);
+    expect(cachedLibraryReport(KEY, NOW + DAY_MS)).toBeNull();
   });
 });

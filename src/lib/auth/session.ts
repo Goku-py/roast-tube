@@ -13,6 +13,12 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { isProductionRuntime } from './config';
 
+/*
+ * No `__Secure-` prefix: `__Secure-` requires the Secure attribute, which would be dropped over
+ * plain-HTTP development. `secure` here is `isProductionRuntime()` -- conditional -- so these
+ * cookies work over HTTP in dev and are Secure-only in production. httpOnly, SameSite=Lax,
+ * server-only, path is `/`.
+ */
 export const SESSION_COOKIE_NAME = 'rt_session';
 
 /** Thirty days, in seconds: how long a signed-in browser stays signed in. */
@@ -32,6 +38,10 @@ export interface Session {
   /** Epoch milliseconds. */
   expiresAt: number;
   scope: string;
+  /** The visitor's Google profile name, for shareable cards. */
+  name: string | null;
+  /** The visitor's Google profile picture URL, for shareable cards. */
+  picture: string | null;
 }
 
 export interface SessionCookieOptions {
@@ -71,13 +81,17 @@ function parseSession(value: unknown): Session | null {
   const refreshToken = record['refreshToken'];
   const expiresAt = record['expiresAt'];
   const scope = record['scope'];
+  const name = record['name'];
+  const picture = record['picture'];
 
   if (typeof accessToken !== 'string' || accessToken.length === 0) return null;
   if (refreshToken !== null && typeof refreshToken !== 'string') return null;
   if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return null;
   if (typeof scope !== 'string') return null;
+  if (name !== null && typeof name !== 'string') return null;
+  if (picture !== null && typeof picture !== 'string') return null;
 
-  return { accessToken, refreshToken, expiresAt, scope };
+  return { accessToken, refreshToken, expiresAt, scope, name, picture };
 }
 
 export function openSession(value: string, secret: string): Session | null {

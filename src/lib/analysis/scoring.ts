@@ -29,6 +29,16 @@ function normalize(raw: number, cap: number): number {
   return clamp(raw / cap, 0, 1);
 }
 
+/** Largest value in the list, or 0 when it is empty. A loop instead of `Math.max(...values)` so a
+ * large number of distinct categories cannot throw `RangeError` on the call stack. */
+function maxOrZero(values: number[]): number {
+  let best = 0;
+  for (const value of values) {
+    if (value > best) best = value;
+  }
+  return best;
+}
+
 function keywordShare(signalSet: SignalSet, id: KeywordBucketId): number {
   return signalSet.keywords.find((bucket) => bucket.id === id)?.likedShare ?? 0;
 }
@@ -41,6 +51,14 @@ function keywordLikedMatches(signalSet: SignalSet, id: KeywordBucketId): number 
   return signalSet.keywords.find((bucket) => bucket.id === id)?.likedMatchCount ?? 0;
 }
 
+// ---------------------------------------------------------------------------
+// Presentation bands
+// ---------------------------------------------------------------------------
+// This module has no band mapping. Bands are presentation-only: `score-gauge.tsx` uses
+// Mild / Moderate / Serious while `hero-preview.tsx` and `page.tsx` use Mild / Notable /
+// Severe, and the two label sets disagree. Nothing here implements either set — a future
+// unifier owns picking one label set and mapping scores to it.
+
 /**
  * The raw measured value behind every score component.
  *
@@ -52,7 +70,7 @@ export function componentInputs(signalSet: SignalSet): Record<ScoreComponentId, 
   const namedCategoryShares = signalSet.categories
     .filter((category) => category.categoryId !== null)
     .map((category) => category.likedShare);
-  const topNamedCategoryShare = namedCategoryShares.length === 0 ? 0 : Math.max(...namedCategoryShares);
+  const topNamedCategoryShare = maxOrZero(namedCategoryShares);
 
   return {
     shortFormShare: signalSet.shortForm.share,
@@ -132,9 +150,8 @@ const ARCHETYPE_RULES: Record<ArchetypeId, (signalSet: SignalSet, c: Record<Scor
     const maxDivergence =
       signalSet.counts.likedVideos === 0
         ? 0
-        : Math.max(
-            0,
-            ...signalSet.categories
+        : maxOrZero(
+            signalSet.categories
               .filter((category) => category.categoryId !== null)
               .map((category) => category.divergence),
           );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScanAnimation } from '@/components/scan-animation';
 import { ReportDashboard } from '@/components/report/report-dashboard';
 import type { ReportPayload } from '@/lib/report/payload';
@@ -20,7 +20,14 @@ type State =
   | { status: 'scanning' }
   | { status: 'reconnect' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; payload: ReportPayload };
+  | {
+      status: 'ready';
+      payload: ReportPayload;
+      shareId: string | null;
+      shareUrl: string | null;
+      name: string | null;
+      picture: string | null;
+    };
 
 /** The route only ever sends our own copy, so the message is shown as written. */
 async function readErrorMessage(response: Response): Promise<string> {
@@ -34,9 +41,12 @@ async function readErrorMessage(response: Response): Promise<string> {
 export function LiveRoast({
   connected,
   configured,
+  autoStart = false,
 }: {
   connected: boolean;
   configured: boolean;
+  /** The scan page sets this when an already-connected visitor arrives: run once on mount. */
+  autoStart?: boolean;
 }): React.ReactElement {
   const [state, setState] = useState<State>({ status: 'idle' });
   const scanning = state.status === 'scanning';
@@ -77,11 +87,34 @@ export function LiveRoast({
     }
 
     try {
-      setState({ status: 'ready', payload: (await response.json()) as ReportPayload });
+      const body = (await response.json()) as {
+        payload: ReportPayload;
+        shareId: string | null;
+        shareUrl: string | null;
+        name: string | null;
+        picture: string | null;
+      };
+      setState({
+        status: 'ready',
+        payload: body.payload,
+        shareId: body.shareId ?? null,
+        shareUrl: body.shareUrl ?? null,
+        name: body.name ?? null,
+        picture: body.picture ?? null,
+      });
     } catch {
       setState({ status: 'error', message: 'The report came back in a shape we could not read. Try again.' });
     }
   }
+
+  // Arriving connected means the visitor already chose to scan; run it once. A ref keeps
+  // re-renders from firing it twice (shortcut: dev StrictMode may still double-invoke once).
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || !connected || !configured || autoStarted.current) return;
+    autoStarted.current = true;
+    void scan();
+  }, [autoStart, connected, configured]);
 
   return (
     <div aria-busy={scanning}>
@@ -91,8 +124,7 @@ export function LiveRoast({
             {scanning ? 'Scanning…' : 'Scan my YouTube'}
           </button>
           <p className="text-meta text-muted">
-            Read-only access to your own library. YouTube exposes no viewing history and no time
-            spent, so neither is read or claimed.
+            Read-only. Likes, playlists and subscriptions — nothing else.
           </p>
         </div>
       ) : configured ? (
@@ -119,7 +151,7 @@ export function LiveRoast({
       )}
 
       {state.status === 'reconnect' && (
-        <div className="mt-8 rounded-2xl border border-vermilion bg-tint px-6 py-7 sm:px-8" role="alert">
+        <div className="mt-8 rounded-tile border border-vermilion bg-tint px-6 py-7 sm:px-8" role="alert">
           <p className="eyebrow text-vermilion-ink">Connection needed</p>
           <p className="mt-2 max-w-prose text-meta text-ink-2">
             Your Google connection is no longer usable, so nothing was read from your account. Connect
@@ -132,9 +164,11 @@ export function LiveRoast({
       )}
 
       {state.status === 'error' && (
-        <div className="mt-8 rounded-2xl border border-vermilion bg-tint px-6 py-7 sm:px-8" role="alert">
-          <p className="eyebrow text-vermilion-ink">Nothing was read</p>
-          <p className="mt-2 max-w-prose text-meta text-ink-2">{state.message}</p>
+        <div className="mt-8 rounded-tile border border-vermilion bg-tint px-6 py-7 sm:px-8" role="alert">
+          <p className="eyebrow text-vermilion-ink">Scan stopped</p>
+          <p className="mt-2 max-w-prose text-meta text-ink-2">
+            Nothing was read. Your shelf is safe. {state.message}
+          </p>
           <button type="button" className="btn btn-ghost mt-5" onClick={() => void scan()}>
             Try again
           </button>
@@ -143,7 +177,13 @@ export function LiveRoast({
 
       {state.status === 'ready' && (
         <div className="mt-10">
-          <ReportDashboard payload={state.payload} />
+          <ReportDashboard
+            payload={state.payload}
+            shareId={state.shareId}
+            shareUrl={state.shareUrl}
+            name={state.name}
+            picture={state.picture}
+          />
         </div>
       )}
     </div>

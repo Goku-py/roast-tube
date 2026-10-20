@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "RoastTube — deterministic YouTube habit analysis (Phase 1: analysis layer only).",
+  "description": "RoastTube — a deterministic, evidence-backed roast of your own YouTube library.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
