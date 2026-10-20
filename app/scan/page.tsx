@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { AccountMenu } from '@/components/account-menu';
 import { AuthNotice } from '@/components/auth-notice';
 import { BrandFlame } from '@/components/brand-flame';
 import { LiveRoast } from '@/components/live-roast';
@@ -8,7 +9,7 @@ import { SESSION_COOKIE_NAME, isSessionExpired, openSession } from '@/lib/auth/s
 
 /**
  * The scan page — its own URL, so the workflow has a place to live: the visitor arrives,
- * the scan runs, and the report is built here instead of inside the landing page.
+ * starts the scan themselves, and the report is built here instead of inside the landing page.
  *
  * Same session logic as the landing page (`connected` = a usable refresh token or an
  * unexpired session). The cookie read keeps this route dynamic.
@@ -42,18 +43,29 @@ export default async function ScanPage({ searchParams }: PageProps): Promise<Rea
   return (
     <div className="min-h-screen bg-tint">
       <header className="sticky top-0 z-50 border-b border-rule bg-paper">
-        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 px-4 sm:px-6">
+        <div className="grid min-h-16 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-2 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr]">
           <a href="/" className="flex items-center gap-2">
             <BrandFlame className="h-7 w-7 shrink-0" />
             <span className="text-2xl font-bold tracking-tight text-ink">
               Roast<span className="text-vermilion">Tube</span>
             </span>
           </a>
-          <nav aria-label="Page sections" className="flex items-center gap-4">
-            <a href="/#decision" className="text-sm font-semibold text-muted transition-colors hover:text-ink">
+          <nav
+            aria-label="Page sections"
+            className="order-last col-span-2 flex items-center justify-center gap-4 md:order-none md:col-span-1"
+          >
+            <a href="/#start" className="text-sm font-semibold text-muted transition-colors hover:text-ink">
               How it works
             </a>
           </nav>
+          <div className="justify-self-end">
+            <AccountMenu
+              signedIn={connected}
+              name={session?.name ?? null}
+              picture={session?.picture ?? null}
+              configured={configured}
+            />
+          </div>
         </div>
       </header>
 
@@ -103,7 +115,7 @@ export default async function ScanPage({ searchParams }: PageProps): Promise<Rea
           </ul>
 
           <div className="surface mt-10 rounded-[1.75rem] p-5 sm:p-8">
-            <LiveRoast connected={connected} configured={configured} autoStart={connected && configured} />
+            <LiveRoast connected={connected} configured={configured} />
           </div>
         </section>
       </main>

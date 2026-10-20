@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { AccountMenu } from '@/components/account-menu';
 import { AuthNotice } from '@/components/auth-notice';
 import { BrandFlame } from '@/components/brand-flame';
 import { HeroPreview } from '@/components/hero-preview';
-import { NewsletterSection } from '@/components/newsletter-section';
 import { readAuthConfig } from '@/lib/auth/config';
 import { SESSION_COOKIE_NAME, isSessionExpired, openSession } from '@/lib/auth/session';
 
@@ -31,8 +31,7 @@ export const metadata: Metadata = {
 const NAV = [
   { href: '#shelf', label: 'The shelf' },
   { href: '#verdict', label: 'The verdict' },
-  { href: '#decision', label: 'How it works' },
-  { href: '#updates', label: 'Updates' },
+  { href: '#start', label: 'How it works' },
 ] as const;
 
 const TRUST = [
@@ -123,28 +122,34 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
     <div className="min-h-screen">
       {/* 00 — The nav: logo in the left corner; section links and a plain sign-in sit on the right. */}
       <header className="sticky top-0 z-50 border-b border-rule bg-paper">
-        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 px-4 sm:px-6">
+        <div className="grid min-h-16 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-2 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] md:gap-x-6">
           <Link href="/" className="flex items-center gap-2">
             <BrandFlame className="h-7 w-7 shrink-0" />
             <span className="text-2xl font-bold tracking-tight text-ink">
               Roast<span className="text-vermilion">Tube</span>
             </span>
           </Link>
-          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:gap-x-6">
-            <nav aria-label="Page sections" className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:gap-x-6">
-              {NAV.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="text-sm font-semibold text-muted transition-colors hover:text-ink"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-            <a href="/scan" className="text-sm font-semibold text-muted transition-colors hover:text-ink">
-              Sign in
-            </a>
+          <nav
+            aria-label="Page sections"
+            className="order-last col-span-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 md:order-none md:col-span-1 md:gap-x-6"
+          >
+            {NAV.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="text-sm font-semibold text-muted transition-colors hover:text-ink"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+          <div className="justify-self-end">
+            <AccountMenu
+              signedIn={connected}
+              name={session?.name ?? null}
+              picture={session?.picture ?? null}
+              configured={configured}
+            />
           </div>
         </div>
       </header>
@@ -183,7 +188,7 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
         </section>
 
         {/* 02 — What the product promises. */}
-        <section className="border-b border-rule bg-paper">
+        <section id="start" className="scroll-mt-20 border-b border-rule bg-paper">
           <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6 lg:px-8">
             <div className="grid gap-8 md:grid-cols-3">
               {TRUST.map((item) => (
@@ -356,67 +361,7 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
           </div>
         </section>
 
-        {/* 06 — The one way in: sign-in states. */}
-        <section id="decision" className="scroll-mt-20 bg-paper py-20">
-          <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-            <div className="mb-14 text-center">
-              <p className="eyebrow">Signing in</p>
-              <h2 className="mt-3 text-headline text-ink">One way in.</h2>
-              <p className="mx-auto mt-4 max-w-3xl text-xl text-muted">
-                A live report reads your own account, and that means signing in. There is no sample
-                library standing in for it.
-              </p>
-            </div>
-
-            <div className="mx-auto max-w-2xl">
-              {connected ? (
-                <article className="card bg-tint p-8">
-                  <span className="stamp">Connected</span>
-                  <h3 className="mt-5 text-2xl text-ink">YouTube is connected</h3>
-                  <p className="mt-3 text-base leading-relaxed text-muted">
-                    Read-only access to what you liked, saved and subscribed to. YouTube exposes no
-                    viewing history and no time spent, so neither is claimed.
-                  </p>
-                  <form action="/api/auth/signout" method="post" className="mt-6">
-                    <button type="submit" className="btn btn-ghost">
-                      Disconnect
-                    </button>
-                  </form>
-                </article>
-              ) : configured ? (
-                <article className="card bg-tint p-8">
-                  <span className="stamp">Available now</span>
-                  <h3 className="mt-5 text-2xl text-ink">Connect YouTube</h3>
-                  <p className="mt-3 text-base leading-relaxed text-muted">
-                    Read-only access to the shelf and nothing else. The library is read on this
-                    server, scored here, and no viewing history is ever claimed.
-                  </p>
-                  <p className="mt-4 text-base leading-relaxed text-muted">
-                    The Google Cloud project behind this deployment only accepts accounts the
-                    maintainer has added as test users.
-                  </p>
-                  <a href="/api/auth/google" className="btn btn-primary mt-6">
-                    Connect with Google
-                  </a>
-                </article>
-              ) : (
-                <article className="card p-8">
-                  <span className="stamp stamp-muted">Not installed</span>
-                  <h3 className="mt-5 text-2xl text-ink">Connect YouTube</h3>
-                  <p className="mt-3 text-base leading-relaxed text-muted">
-                    Sign-in is switched off on this deployment: it carries no Google credentials, so
-                    no scan can run here. That is said plainly rather than offered and then failing.
-                  </p>
-                  <p className="mt-6 text-sm text-muted">
-                    When configured, it asks for read-only access and nothing else.
-                  </p>
-                </article>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* 07 — The questions a sceptical visitor actually has. */}
+        {/* 06 — The questions a sceptical visitor actually has. */}
         <section id="faq" className="scroll-mt-20 bg-paper py-20">
           <div className="mx-auto max-w-3xl px-5 sm:px-6 lg:px-8">
             <div className="mb-12 text-center">
@@ -439,26 +384,6 @@ export default async function HomePage({ searchParams }: PageProps): Promise<Rea
                   <p className="mt-4 text-base leading-relaxed text-ink-2">{item.a}</p>
                 </details>
               ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 07b — Updates: a newsletter stub; the honest caption says what is real today. */}
-        <NewsletterSection />
-
-        {/* 08 — Hand the visitor to the scan page; the landing page stays informative. */}
-        <section className="border-t border-rule bg-paper-2 py-16">
-          <div className="mx-auto max-w-3xl px-5 text-center sm:px-6 lg:px-8">
-            <p className="eyebrow">The scan</p>
-            <h2 className="mt-3 text-headline text-ink">Ready when you are.</h2>
-            <p className="mx-auto mt-4 max-w-2xl text-xl text-muted">
-              The scan lives on its own page: connect, and your report is built there — nothing is
-              invented, and nothing is read until you connect.
-            </p>
-            <div className="mt-8">
-              <a href="/scan" className="btn btn-primary px-8 py-3">
-                Open the scan
-              </a>
             </div>
           </div>
         </section>

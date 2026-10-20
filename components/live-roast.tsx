@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScanAnimation } from '@/components/scan-animation';
 import { ReportDashboard } from '@/components/report/report-dashboard';
 import type { ReportPayload } from '@/lib/report/payload';
@@ -41,12 +41,9 @@ async function readErrorMessage(response: Response): Promise<string> {
 export function LiveRoast({
   connected,
   configured,
-  autoStart = false,
 }: {
   connected: boolean;
   configured: boolean;
-  /** The scan page sets this when an already-connected visitor arrives: run once on mount. */
-  autoStart?: boolean;
 }): React.ReactElement {
   const [state, setState] = useState<State>({ status: 'idle' });
   const scanning = state.status === 'scanning';
@@ -106,15 +103,6 @@ export function LiveRoast({
       setState({ status: 'error', message: 'The report came back in a shape we could not read. Try again.' });
     }
   }
-
-  // Arriving connected means the visitor already chose to scan; run it once. A ref keeps
-  // re-renders from firing it twice (shortcut: dev StrictMode may still double-invoke once).
-  const autoStarted = useRef(false);
-  useEffect(() => {
-    if (!autoStart || !connected || !configured || autoStarted.current) return;
-    autoStarted.current = true;
-    void scan();
-  }, [autoStart, connected, configured]);
 
   return (
     <div aria-busy={scanning}>

@@ -90,9 +90,8 @@ const SRC = readAll('src');
 const PRODUCTION = [...SRC, ...APP_AND_COMPONENTS];
 
 const CLIENT_FILE = 'components/live-roast.tsx';
-const NEWSLETTER_FILE = 'components/newsletter-section.tsx';
 const SHARE_MODAL_FILE = 'components/share-modal.tsx';
-const CLIENT_FILES = [CLIENT_FILE, NEWSLETTER_FILE, SHARE_MODAL_FILE];
+const CLIENT_FILES = [CLIENT_FILE, SHARE_MODAL_FILE];
 const ROUTE_FILE = 'app/api/analyze/library/route.ts';
 
 describe('the application layer is laid out as expected', () => {
@@ -116,11 +115,11 @@ describe('the application layer is laid out as expected', () => {
       'app/share/[shareId]/page.tsx',
       'app/site.ts',
       'app/sitemap.ts',
+      'components/account-menu.tsx',
       'components/auth-notice.tsx',
       'components/brand-flame.tsx',
       'components/hero-preview.tsx',
       'components/live-roast.tsx',
-      'components/newsletter-section.tsx',
       'components/report/evidence-panel.tsx',
       'components/report/report-dashboard.tsx',
       'components/report/score-gauge.tsx',
@@ -177,7 +176,7 @@ describe('rendering stays escaped', () => {
 });
 
 describe('only the interactive islands are client components', () => {
-  it('marks the scan, the updates form and the share modal as client-side, and nothing under src', () => {
+  it('marks the scan and the share modal as client-side, and nothing under src', () => {
     const withDirective = PRODUCTION.filter((file) => /['"]use client['"]/.test(file.code)).map(
       (file) => file.path,
     );
@@ -253,8 +252,8 @@ describe('the payload type crosses the boundary without its graph', () => {
 describe('sign-out is a state change, not a link', () => {
   it('posts to /api/auth/signout instead of navigating to it with GET', () => {
     // GET on that route is a 405 by design. A plain anchor here shipped once and broke the button.
-    const landing = find(APP_AND_COMPONENTS, 'app/page.tsx');
-    expect(landing.source).toContain('<form action="/api/auth/signout" method="post"');
-    expect(landing.source).not.toMatch(/href="\/api\/auth\/signout"/);
+    const menu = find(APP_AND_COMPONENTS, 'components/account-menu.tsx');
+    expect(menu.source).toContain('<form action="/api/auth/signout" method="post"');
+    expect(menu.source).not.toMatch(/href="\/api\/auth\/signout"/);
   });
 });
